@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepèreStaff</title>
+<style>
+:root{--c:#c8f135;--on:#111;--bg:#000;--s:#1c1c1e;--h:#121212;--t:#f2f2f4;--m:#a1a1a8;--l:#333338;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 -apple-system,system-ui,sans-serif}
+nav{position:sticky;top:0;background:var(--h);padding:10px;display:flex;justify-content:center;z-index:2}
+nav div{display:flex;gap:2px;background:#2a2a2c;border-radius:30px;padding:4px;max-width:100%;overflow-x:auto}
+button,input,select{font:inherit;color:var(--t);background:#2a2a2c;border:1px solid var(--l);border-radius:10px;padding:11px 16px;min-width:0}
+input,select{width:100%}input[type=checkbox]{width:auto;margin-right:8px}
+nav button,.sub button{background:none;border:0;white-space:nowrap}nav button{border-radius:24px}nav .on{background:#444448;color:var(--c);font-weight:700}
+button.p{background:var(--c);color:var(--on);border:0;font-weight:700}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--h);border-top:3px solid var(--c);flex-wrap:wrap}
+header img,.av{width:46px;height:46px;border-radius:50%;object-fit:contain;background:var(--s)}header select{width:auto}
+h1{font-size:clamp(28px,4vw,38px);margin:0;padding:16px 24px;background:var(--h);display:flex;justify-content:space-between;align-items:center;gap:12px}
+h2{font-size:18px;margin:0;padding:16px 24px 8px}.box{background:var(--s);padding:18px 24px}
+.list{display:grid;gap:12px;padding:0 24px 12px}
+.ev{display:flex;gap:16px;background:var(--s);border-radius:16px;padding:14px;cursor:pointer;text-align:left;border:0;width:100%;align-items:center}
+.date{width:64px;text-align:center;color:var(--m);border-right:1px solid var(--l);padding-right:12px;line-height:1.3}.date b{display:block;color:var(--t);font-size:20px}
+.ev .info{flex:1}.score{font-weight:800;text-align:right}
+.sub{background:var(--s);padding:0 12px;border-bottom:1px solid var(--l)}.sub .on{border-bottom:2px solid var(--c);border-radius:0}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.counts b{display:block;font-size:30px}
+form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));padding:18px 24px;background:var(--s)}form h2,form .w{grid-column:1/-1;padding:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--l)}
+#msg{margin:10px 24px;padding:12px;border-radius:10px;background:#333}
+</style></head><body><div id="msg" role="status" hidden></div><div id="app">Chargement…</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://cgmkgwocymnjopnvclte.supabase.co','sb_publishable_hZfzKYlSdWhOpqrzwp4g2A_GZFGQx_W');
+const $=i=>document.getElementById(i),app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||'';if(t)scrollTo(0,0)};
+const R={coach:'Coach',adjoint:'Adjoint',prepa:'Préparateur physique',kine:'Kiné',analyste:'Analyste',joueur:'Joueur'};
+let D=null,V={tab:'cal',team:null,ev:null,sub:'infos'};
+const btn=(l,call,cls='')=>`<button type="button" class="${cls}" onclick="${call}">${l}</button>`;
+const local=d=>d?new Date(new Date(d)-new Date(d).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
+const hm=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const get=async q=>{const r=await q;if(r.error){say(r.error.message);return[]}return r.data};
+const go=o=>{Object.assign(V,o);render();scrollTo(0,0)};
+
+async function load(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){D=null;return render()}
+ const uid=session.user.id;
+ const [me,adm,clubs,teams,mem,man]=await Promise.all([get(sb.from('profiles').select('*').eq('id',uid)),get(sb.from('platform_admins').select('*').eq('user_id',uid)),
+  get(sb.from('clubs').select('*').order('name')),get(sb.from('teams').select('*')),get(sb.from('memberships').select('*')),get(sb.from('club_managers').select('*').eq('user_id',uid))]);
+ const mine=mem.filter(m=>m.user_id===uid),admin=adm.length>0;
+ const visible=teams.filter(t=>admin||mine.some(m=>m.team_id===t.id)||man.some(m=>m.club_id===t.club_id));
+ if(!visible.some(t=>t.id===V.team))V.team=(visible.find(t=>mine.some(m=>m.team_id===t.id))||visible[0]||{}).id;
+ const events=V.team?await get(sb.from('events').select('*').eq('team_id',V.team).order('starts_at')):[];
+ const ids=events.map(e=>e.id),inE=t=>ids.length?get(sb.from(t).select('*').in('event_id',ids)):[];
+ const uids=mem.filter(m=>m.team_id===V.team).map(m=>m.user_id);
+ const [replies,conv,cp,people]=await Promise.all([inE('replies'),inE('convocations'),inE('convocation_players'),uids.length?get(sb.from('profiles').select('*').in('id',uids)):[]]);
+ const today=new Date().toISOString().slice(0,10);
+ const [well,stat,rpe]=V.team?await Promise.all([get(sb.from('wellness').select('*').eq('team_id',V.team).eq('day',today)),get(sb.from('statuses').select('*').eq('team_id',V.team).order('set_at')),inE('rpe')]):[[],[],[]];
+ D={well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
+ if(V.team&&mine.some(m=>m.team_id===V.team&&m.role==='coach'))D.alert=await get(sb.rpc('coach_alerts',{t:V.team}));
+ render();
+}
+function ctx(){
+ const team=D.teams.find(t=>t.id===V.team),club=team&&D.clubs.find(c=>c.id===team.club_id);
+ const roles=D.mine.filter(m=>m.team_id===V.team).map(m=>m.role);
+ const coach=roles.includes('coach'),staff=coach||roles.includes('adjoint');
+ const manage=D.admin||(team&&D.man.some(m=>m.club_id===team.club_id));
+ const players=D.people.filter(p=>D.mem.some(m=>m.team_id===V.team&&m.user_id===p.id&&m.role==='joueur'));
+ return{team,club,roles,coach,staff,manage,players,player:roles.includes('joueur')};
+}
+function theme(color){const n=parseInt(color.slice(1),16),l=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;
+ const st=document.documentElement.style;st.setProperty('--c',color);st.setProperty('--on',l>.6?'#111':'#fff')}
+function render(){
+ if(!D){app.innerHTML='<form style="max-width:420px;margin:12vh auto;border-radius:16px;grid-template-columns:1fr" onsubmit="login(event)"><h2>RepèreStaff</h2><input name="l" placeholder="Identifiant" autocapitalize="none" required><input name="p" type="password" placeholder="Code ou mot de passe" required><button class="p">Se connecter</button></form>';return}
+ const c=ctx();theme((c.club&&c.club.color)||'#c8f135');
+ let h='<nav><div>'+[['cal','Calendrier'],['forme','Forme'],['msg','Messagerie'],['mem','Membres'],['stat','Statistiques'],['more','Autres']].map(([k,l])=>btn(l,`go({tab:'${k}',ev:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
+ if(c.team)h+=`<header>${c.club.logo_url?`<img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
+ h+=V.tab==='cal'?calendar(c):V.tab==='mem'?members(c):V.tab==='forme'?forme(c):V.tab==='more'?more():`<h1>${V.tab==='msg'?'Messagerie':'Statistiques'}</h1><div class="box">Bientôt disponible.</div>`;
+ app.innerHTML=h;
+}
+const title=e=>e.kind==='match'?'Match'+(e.opponent?' contre '+e.opponent:''):'Entraînement du '+new Date(e.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+function calendar(c){
+ if(V.ev==='new')return form(c);
+ const e=D.events.find(x=>x.id===V.ev);if(e)return detail(c,e);
+ const card=e=>{const d=new Date(e.starts_at),f=o=>d.toLocaleDateString('fr-FR',o);
+  return `<button class="ev" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info">${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
+ const past=D.events.filter(x=>new Date(x.starts_at)<Date.now()-864e5),next=D.events.filter(x=>!past.includes(x));
+ return `<h1>Calendrier${c.staff?btn('＋ Ajouter',"go({ev:'new'})",'p'):''}</h1>`+(c.roles.length?'':'<div class="box">Le calendrier est visible par les membres de l’équipe.</div>')+
+  `<h2>À venir</h2><div class="list">${next.map(card).join('')||'Aucun événement.'}</div>`+(past.length?`<h2>Terminés</h2><div class="list">${past.reverse().map(card).join('')}</div>`:'');
+}
+function form(c,e={}){
+ const i=(n,l,v,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}"${n==='at'?' required':''}></label>`;
+ return `<form onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind"><option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option></select></label>
+ ${i('at','Début',local(e.starts_at),'datetime-local')}${i('end','Fin',local(e.ends_at),'datetime-local')}${i('place','Lieu / rendez-vous',e.place)}${i('opponent','Adversaire (match)',e.opponent)}${i('score_us','Nos buts',e.score_us,'number')}${i('score_them','Buts adverses',e.score_them,'number')}
+ <label>Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label>${i('subtheme','Sous-thème',e.subtheme)}${i('note','Note',e.note)}
+ <div class="w">${['Physique','Technique','Tactique','Mentale'].map(x=>`<label><input type="checkbox" name="focus" value="${x}"${(e.focus||[]).includes(x)?' checked':''}>${x}</label> `).join('')}</div><button class="p">Enregistrer</button>${btn('Annuler',e.id?"render()":"go({ev:null})")}</form>`;
+}
+function detail(c,e){
+ const rp=id=>D.replies.find(r=>r.event_id===e.id&&r.player_id===id),cv=D.conv.find(x=>x.event_id===e.id),sel=D.cp.filter(x=>x.event_id===e.id).map(x=>x.player_id);
+ const state=id=>!rp(id)?'En attente':rp(id).coming?'Présent':'Absent',n=s=>c.players.filter(p=>state(p.id)===s).length;
+ const tabs=[['infos','Infos'],['pres','Présences']].concat(e.kind==='match'?[['conv','Convocation']]:[]);
+ let h=`<h1><span>${btn('‹',"go({ev:null})")} ${esc(title(e))}</span></h1><div class="sub">${tabs.map(([k,l])=>btn(l,`go({sub:'${k}'})`,V.sub===k?'on':'')).join('')}</div>`;
+ if(c.player){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
+ if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
+  `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p></div>`+
+  (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn('Supprimer',`del(this,'${e.id}')`)}</div>`:'');
+ else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
+ else{
+  if(c.player&&cv&&cv.published)h+=`<div class="box"><b>${sel.includes(D.uid)?'Tu es convoqué':'Tu n’es pas convoqué'}</b>${sel.includes(D.uid)?'<br>'+esc(cv.meet_place)+(cv.meet_at?' à '+hm(cv.meet_at):''):''}</div>`;
+  if(c.staff&&(c.coach||!cv||!cv.published))h+=`<form onsubmit="convoke(event,'${e.id}')"><h2>${!cv?'À préparer':cv.published?'Publiée':'Brouillon à valider'}</h2>${c.players.map(p=>`<label><input type="checkbox" name="p" value="${p.id}"${sel.includes(p.id)?' checked':''}>${esc(p.full_name)} (${state(p.id)})</label>`).join('')}
+   <input class="w" name="place" placeholder="Lieu de rendez-vous" value="${esc(cv&&cv.meet_place)}"><input class="w" name="at" type="datetime-local" aria-label="Heure de rendez-vous" value="${local(cv&&cv.meet_at)}">${c.coach?'<button class="p" name="pub" value="1">Publier</button><button name="pub" value="">Garder en brouillon</button>':'<button class="p" name="pub" value="">Envoyer au coach</button>'}</form>`;
+  else if(c.staff)h+=`<div class="box">Publiée : ${c.players.filter(p=>sel.includes(p.id)).map(p=>esc(p.full_name)).join(', ')}</div>`;
+  else if(!(cv&&cv.published))h+='<div class="box">Pas encore publiée.</div>';
+ }
+ return h;
+}
+const ST={disponible:'Disponible',incertain:'Incertain',blesse:'Blessé',malade:'Malade',indisponible:'Indisponible'};
+const Q={sleep:'Sommeil (10 = excellent)',energy:'Énergie (10 = pleine forme)',soreness:'Courbatures (10 = aucune)',confidence:'Confiance (10 = totale)',motivation:'Motivation (10 = totale)',stress:'Stress (10 = aucun)',school_stress:'Stress école (10 = aucun)'};
+const nums=(n,l,min=1,v='')=>`<label>${l}<select name="${n}" required><option value="">—</option>${Array.from({length:11-min},(_,i)=>`<option${v!==''&&+v===i+min?' selected':''}>${i+min}</option>`).join('')}</select></label>`;
+function short(w){if(!w.bed||!w.wake)return false;const m=t=>+t.slice(0,2)*60+ +t.slice(3,5);return (m(w.wake)-m(w.bed)+1440)%1440<420}
+function alerts(w){return [w.pain>=4&&'douleur '+w.pain+'/10'+(w.pain_zone?' ('+w.pain_zone+')':''),w.sick&&'malade',short(w)&&'sommeil < 7 h',...Object.entries(Q).filter(([k])=>w[k]!=null&&w[k]<=3).map(([k,l])=>l.split(' (')[0]+' '+w[k])].filter(Boolean)}
+function forme(c){
+ const med=c.roles.includes('prepa')||c.roles.includes('kine');
+ const alone=!D.mem.some(m=>m.team_id===V.team&&(m.role==='prepa'||m.role==='kine'));
+ let h='<h1>Forme</h1>';
+ if(c.player){
+  const now=new Date(),w=D.well.find(x=>x.player_id===D.uid)||{};
+  const training=D.events.some(e=>e.kind==='seance'&&new Date(e.starts_at).toDateString()===now.toDateString());
+  h+=training&&now.getHours()>=5?`<form onsubmit="wellness(event)"><h2>Questionnaire du jour${w.player_id?' (envoyé, modifiable)':''}</h2><label>Coucher<input type="time" name="bed" value="${(w.bed||'').slice(0,5)}" required></label><label>Réveil<input type="time" name="wake" value="${(w.wake||'').slice(0,5)}" required></label>${Object.entries(Q).map(([k,l])=>nums(k,l,1,w[k]??'')).join('')}${nums('pain','Douleur (0 = aucune, 10 = maximale)',0,w.pain??0)}<label>Où as-tu mal ?<input name="pain_zone" value="${esc(w.pain_zone)}"></label><label><input type="checkbox" name="sick"${w.sick?' checked':''}>Je suis malade</label><button class="p">Envoyer</button></form>`:'<div class="box">Le questionnaire ouvre à 5 h les jours d’entraînement.</div>';
+  D.events.filter(e=>{const age=now-new Date(e.starts_at);return age>0&&age<1728e5&&!D.rpe.some(r=>r.event_id===e.id&&r.player_id===D.uid)}).forEach(e=>h+=`<form onsubmit="effort(event,'${e.id}')"><h2>RPE · ${esc(title(e))}</h2>${nums('rpe','Difficulté (10 = maximale)')}<label>Durée en minutes<input type="number" name="minutes" min="1" max="300" required></label><button class="p">Envoyer</button></form>`);
+ }
+ if(c.staff||med){
+  h+='<h2>Effectif</h2><div class="box">'+(c.players.map(p=>{
+   const st=D.stat.filter(x=>x.player_id===p.id).pop(),w=D.well.find(x=>x.player_id===p.id),al=w?alerts(w):[];
+   const effort=D.rpe.filter(r=>r.player_id===p.id).pop();
+   const set=med||(c.coach&&alone);
+   return `<div class="row"><span><b>${esc(p.full_name)}</b><br>${med?(w?(al.length?'⚠️ '+esc(al.join(', ')):'Rien à signaler'):'Pas de réponse aujourd’hui')+(effort?' · dernière charge '+effort.rpe*effort.minutes:''):''}${!med&&D.alert&&D.alert.includes(p.id)?'⚠️ Douleur ou maladie signalée : à vérifier':''}</span>${set?`<select style="width:auto" aria-label="Statut de ${esc(p.full_name)}" onchange="status('${p.id}',this.value)"><option value="">Statut ?</option>${Object.entries(ST).map(([k,l])=>`<option value="${k}"${st&&st.status===k?' selected':''}>${l}</option>`).join('')}</select>`:`<b>${st?ST[st.status]:'Non défini'}</b>`}</div>`}).join('')||'Aucun joueur.')+'</div>';
+ }else if(!c.player)h+='<div class="box">Aucune donnée de forme pour ce rôle.</div>';
+ else{const st=D.stat.filter(x=>x.player_id===D.uid).pop();h+=`<div class="box">Mon statut : <b>${st?ST[st.status]:'Non défini'}</b></div>`}
+ return h;
+}
+async function wellness(x){x.preventDefault();const d=new FormData(x.target),o={team_id:V.team,player_id:D.uid,bed:d.get('bed'),wake:d.get('wake'),pain_zone:d.get('pain_zone')||null,sick:d.has('sick')};
+ for(const k of [...Object.keys(Q),'pain'])o[k]=+d.get(k);
+ done(await sb.from('wellness').upsert(o,{onConflict:'team_id,player_id,day'}))}
+async function effort(x,event_id){x.preventDefault();const d=new FormData(x.target);done(await sb.from('rpe').insert({event_id,player_id:D.uid,rpe:+d.get('rpe'),minutes:+d.get('minutes')}))}
+async function status(player_id,v){if(v)done(await sb.from('statuses').insert({team_id:V.team,player_id,status:v}))}
+function members(c){
+ if(!c.team)return '<h1>Membres</h1><div class="box">Crée d’abord un club dans Autres.</div>';
+ let h='<h1>Membres</h1><div class="box">'+D.people.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><span>${D.mem.filter(m=>m.team_id===V.team&&m.user_id===p.id).map(m=>R[m.role]).join(', ')}</span></div>`).join('')+'</div>';
+ if(c.manage||c.coach)h+=`<form onsubmit="send(event,'member')"><h2>Ajouter un membre</h2><select name="role">${Object.entries(R).filter(([k])=>c.manage||k==='joueur').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input name="name" placeholder="Prénom et nom" required><label><input name="minor" type="checkbox" checked>Joueur mineur</label><button class="p">Créer le compte</button></form>`;
+ return h;
+}
+function more(){
+ let h=`<h1>Autres</h1><div class="box">${esc(D.me&&D.me.full_name)}${D.admin?' · Administrateur':''}</div>`;
+ if(D.admin)h+='<h2>Clubs</h2><div class="box">'+D.clubs.map(k=>`<div class="row"><span>${esc(k.name)}${k.active?'':' (suspendu)'}</span><label>Logo <input type="file" accept="image/*" style="width:auto" onchange="logo('${k.id}',this.files[0])"></label>${btn(k.active?'Suspendre':'Réactiver',`toggle('${k.id}',${!k.active})`)}</div>`).join('')+
+  '</div><form onsubmit="send(event,\'club\')"><h2>Nouveau club</h2><input name="name" placeholder="Nom du club" required><input name="team" placeholder="Première équipe" required><input name="manager" placeholder="Nom du responsable" required><button class="p">Créer le club</button></form>';
+ return h+`<form onsubmit="change(event)"><input name="p" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer mon mot de passe</button></form><div class="box">${btn('Se déconnecter','logout()')}</div>`;
+}
+function logo(id,file){if(!file)return;const img=new Image();img.onload=async()=>{
+ const k=document.createElement('canvas');k.width=k.height=128;const x=k.getContext('2d'),s=128/Math.max(img.width,img.height);
+ x.drawImage(img,(128-img.width*s)/2,(128-img.height*s)/2,img.width*s,img.height*s);
+ const d=x.getImageData(0,0,128,128).data,B={};
+ for(let i=0;i<d.length;i+=4){const [r,g,b,a]=d.slice(i,i+4),hi=Math.max(r,g,b),lo=Math.min(r,g,b);if(a<200||hi-lo<60)continue;
+  const key=(r>>6)+','+(g>>6)+','+(b>>6),o=B[key]||=[0,0,0,0];o[0]++;o[1]+=r;o[2]+=g;o[3]+=b}
+ const top=Object.values(B).sort((a,b)=>b[0]-a[0])[0],o={logo_url:k.toDataURL('image/png')};
+ if(top)o.color='#'+top.slice(1).map(v=>Math.round(v/top[0]).toString(16).padStart(2,'0')).join('');
+ done(await sb.from('clubs').update(o).eq('id',id))};img.src=URL.createObjectURL(file)}
+async function done(r){say(r.error?r.error.message:'');if(!r.error)await load()}
+async function login(x){x.preventDefault();const f=x.target,l=f.l.value.trim().toLowerCase();const {error}=await sb.auth.signInWithPassword({email:l.includes('@')?l:l+'@reperestaff.local',password:f.p.value.trim()});say(error?'Identifiant ou code incorrect.':'');if(!error)load()}
+async function logout(){await sb.auth.signOut();V={tab:'cal'};say('');load()}
+async function change(x){x.preventDefault();const {error}=await sb.auth.updateUser({password:x.target.p.value});say(error?error.message:'Mot de passe changé.')}
+async function toggle(id,active){done(await sb.from('clubs').update({active}).eq('id',id))}
+async function send(x,action){x.preventDefault();const f=x.target,b=f.querySelector('button.p');b.disabled=true;
+ const body={action,team_id:V.team,...Object.fromEntries(new FormData(f))};if(action==='member')body.minor=f.minor.checked;
+ const {data,error}=await sb.functions.invoke('comptes',{body});b.disabled=false;
+ if(error){let t=error.message;try{t=(await error.context.json()).error||t}catch(z){}return say(t)}
+ await load();say(`Compte créé. Identifiant : ${data.login} · Code : ${data.code} — note-le maintenant.`)}
+async function save(x,id){x.preventDefault();const d=new FormData(x.target),iso=k=>d.get(k)?new Date(d.get(k)).toISOString():null;
+ const o={team_id:V.team,kind:d.get('kind'),starts_at:iso('at'),ends_at:iso('end'),focus:d.getAll('focus')};
+ for(const k of ['place','opponent','phase','subtheme','note','score_us','score_them'])o[k]=d.get(k)||null;
+ const r=id?await sb.from('events').update(o).eq('id',id):await sb.from('events').insert(o);if(!r.error)V.ev=id||null;done(r)}
+function edit(id){app.innerHTML=form(ctx(),D.events.find(e=>e.id===id))}
+async function del(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}V.ev=null;done(await sb.from('events').delete().eq('id',id))}
+async function answer(event_id,coming){done(await sb.from('replies').upsert({event_id,player_id:D.uid,coming}))}
+async function convoke(x,event_id){x.preventDefault();const d=new FormData(x.target),pub=!!(x.submitter&&x.submitter.value);
+ let r=await sb.from('convocations').upsert({event_id,published:false,meet_place:d.get('place')||null,meet_at:d.get('at')?new Date(d.get('at')).toISOString():null});
+ if(!r.error)r=await sb.from('convocation_players').delete().eq('event_id',event_id);
+ const rows=d.getAll('p').map(player_id=>({event_id,player_id}));
+ if(!r.error&&rows.length)r=await sb.from('convocation_players').insert(rows);
+ if(!r.error&&pub)r=await sb.from('convocations').update({published:true}).eq('event_id',event_id);
+ done(r)}
+load();
+</script></body></html>
