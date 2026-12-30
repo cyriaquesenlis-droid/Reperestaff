@@ -23,7 +23,33 @@ h2{font-size:18px;margin:0;padding:16px 24px 8px}.box{background:var(--s);paddin
 form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));padding:18px 24px;background:var(--s)}form h2,form .w{grid-column:1/-1;padding:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--l)}
 #msg{margin:10px 24px;padding:12px;border-radius:10px;background:#333}
-</style></head><body><div id="msg" role="status" hidden></div><div id="app">Chargement…</div>
+
+:root{--bg:#090b10;--s:#141822;--h:#0e1118;--l:#252b38;--d:color-mix(in srgb,var(--c) 45%,#090b10)}
+body{font-family:Barlow,system-ui,sans-serif;background:radial-gradient(900px 500px at 100% 0,color-mix(in srgb,var(--c) 14%,transparent),transparent) fixed var(--bg)}
+h1,h2,.hero b,.date b,.counts b,.score,header b{font-family:'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+h1{background:none;font-size:clamp(32px,5vw,46px);line-height:1}h2{color:var(--m)}
+header{position:relative;overflow:hidden;border:0;margin:14px 24px 0;border-radius:22px;padding:22px;background:linear-gradient(115deg,var(--c),var(--d) 70%,#10131b);color:#fff;text-shadow:0 1px 4px #0008}
+header b{font-size:clamp(24px,4vw,36px);flex:1}header img,.av{width:72px;height:72px;background:#fff;padding:6px;z-index:1}
+header .mark{position:absolute;right:-30px;top:-50px;width:240px;height:240px;opacity:.14;border-radius:0;background:none}
+nav{background:color-mix(in srgb,var(--h) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--l)}
+nav div{background:none}nav button{display:grid;justify-items:center;font-size:13px;color:var(--m);padding:6px 14px;border-radius:14px}nav button i{font-style:normal;font-size:20px}
+nav .on{background:color-mix(in srgb,var(--c) 22%,transparent);color:#fff}
+.box,form,.ev{border:1px solid var(--l);box-shadow:0 8px 24px #0005}.box,form{margin:0 24px 12px;border-radius:18px}
+.sub{margin:0 24px 12px;border-radius:14px}
+.ev{border-left:6px solid var(--c);transition:transform .15s}.ev.seance{border-left-color:#4aa8ff}.ev:hover{transform:translateY(-2px)}
+.list{grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr))}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--m)}
+.hero{display:block;width:calc(100% - 48px);margin:0 24px;text-align:left;border:1px solid color-mix(in srgb,var(--c) 60%,var(--l));border-radius:22px;padding:22px;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 30%,var(--s)),var(--s) 75%)}
+.hero b{display:block;font-size:clamp(24px,4vw,38px);line-height:1.1;margin:6px 0}
+.counts div{border-radius:14px;padding:12px;margin:0 4px;background:#ffffff0a}.counts div:nth-child(1) b{color:#43d17a}.counts div:nth-child(2) b{color:#ffc247}.counts div:nth-child(3) b{color:#ff5d5d}.counts b{font-size:46px}
+.pitch{display:grid;gap:8px;margin:0 24px 12px;padding:16px;border-radius:18px;background:repeating-linear-gradient(#2e7d4a 0 60px,#28704a 60px 120px);border:2px solid #fff6}.line{display:flex;justify-content:space-around;gap:6px}.line>*{flex:1;max-width:190px;min-width:0;text-align:center}.pitch span{background:#fff;color:#111;border-radius:10px;padding:8px 4px;font-weight:700;font-size:13px}.pitch select{padding:8px 2px;font-size:13px}
+.bubble{background:#ffffff10;border-radius:14px;padding:8px 12px;margin:6px 0;max-width:80%;width:fit-content}.bubble.me{margin-left:auto;background:var(--d)}
+.bar{height:8px;border-radius:8px;background:#ffffff14;margin-top:4px}.bar i{display:block;height:100%;border-radius:8px;background:var(--c)}
+.ini{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--d);font-weight:700;font-size:13px;margin-right:10px;vertical-align:middle}
+@media(min-width:900px){#app.in{padding-left:112px}nav{position:fixed;left:0;top:0;bottom:0;width:112px;align-items:center;border-right:1px solid var(--l)}nav div{flex-direction:column;gap:10px;overflow:visible}}
+@media(max-width:899px){#app.in{padding-bottom:92px}nav{position:fixed;left:0;right:0;bottom:0;top:auto;padding:6px}nav button{padding:4px 7px;font-size:11px}header{margin:10px 12px 0}.box,form,.sub{margin-left:12px;margin-right:12px}.hero{width:calc(100% - 24px);margin:0 12px}h1,h2,.list{padding-left:14px;padding-right:14px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"></head><body><div id="msg" role="status" hidden></div><div id="app">Chargement…</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const sb=supabase.createClient('https://cgmkgwocymnjopnvclte.supabase.co','sb_publishable_hZfzKYlSdWhOpqrzwp4g2A_GZFGQx_W');
@@ -36,7 +62,7 @@ const btn=(l,call,cls='')=>`<button type="button" class="${cls}" onclick="${call
 const local=d=>d?new Date(new Date(d)-new Date(d).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
 const hm=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const get=async q=>{const r=await q;if(r.error){say(r.error.message);return[]}return r.data};
-const go=o=>{Object.assign(V,o);render();scrollTo(0,0)};
+const go=o=>{V.f=null;Object.assign(V,o);render();scrollTo(0,0)};
 
 async function load(){
  const {data:{session}}=await sb.auth.getSession();
@@ -53,7 +79,9 @@ async function load(){
  const [replies,conv,cp,people]=await Promise.all([inE('replies'),inE('convocations'),inE('convocation_players'),uids.length?get(sb.from('profiles').select('*').in('id',uids)):[]]);
  const today=new Date().toISOString().slice(0,10);
  const [well,stat,rpe]=V.team?await Promise.all([get(sb.from('wellness').select('*').eq('team_id',V.team).eq('day',today)),get(sb.from('statuses').select('*').eq('team_id',V.team).order('set_at')),inE('rpe')]):[[],[],[]];
- D={well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
+ const team=t=>V.team?get(sb.from(t).select('*').eq('team_id',V.team)):[];
+ const [convs,polls,parts,msgs,votes,lineups]=await Promise.all([team('conversations'),team('polls'),get(sb.from('participants').select('*')),get(sb.from('messages').select('*').order('sent_at')),get(sb.from('poll_votes').select('*')),inE('lineups')]);
+ D={convs,polls,parts,msgs,votes,lineups,well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
  if(V.team&&mine.some(m=>m.team_id===V.team&&m.role==='coach'))D.alert=await get(sb.rpc('coach_alerts',{t:V.team}));
  render();
 }
@@ -68,11 +96,12 @@ function ctx(){
 function theme(color){const n=parseInt(color.slice(1),16),l=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;
  const st=document.documentElement.style;st.setProperty('--c',color);st.setProperty('--on',l>.6?'#111':'#fff')}
 function render(){
+ app.className=D?'in':'';
  if(!D){app.innerHTML='<form style="max-width:420px;margin:12vh auto;border-radius:16px;grid-template-columns:1fr" onsubmit="login(event)"><h2>RepèreStaff</h2><input name="l" placeholder="Identifiant" autocapitalize="none" required><input name="p" type="password" placeholder="Code ou mot de passe" required><button class="p">Se connecter</button></form>';return}
  const c=ctx();theme((c.club&&c.club.color)||'#c8f135');
- let h='<nav><div>'+[['cal','Calendrier'],['forme','Forme'],['msg','Messagerie'],['mem','Membres'],['stat','Statistiques'],['more','Autres']].map(([k,l])=>btn(l,`go({tab:'${k}',ev:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
- if(c.team)h+=`<header>${c.club.logo_url?`<img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
- h+=V.tab==='cal'?calendar(c):V.tab==='mem'?members(c):V.tab==='forme'?forme(c):V.tab==='more'?more():`<h1>${V.tab==='msg'?'Messagerie':'Statistiques'}</h1><div class="box">Bientôt disponible.</div>`;
+ let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more','Autres','⚙️']].map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
+ if(c.team)h+=`<header>${c.club.logo_url?`<img class="mark" src="${esc(c.club.logo_url)}" alt=""><img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
+ h+=V.tab==='cal'?calendar(c):V.tab==='mem'?members(c):V.tab==='forme'?forme(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
  app.innerHTML=h;
 }
 const title=e=>e.kind==='match'?'Match'+(e.opponent?' contre '+e.opponent:''):'Entraînement du '+new Date(e.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
@@ -80,10 +109,11 @@ function calendar(c){
  if(V.ev==='new')return form(c);
  const e=D.events.find(x=>x.id===V.ev);if(e)return detail(c,e);
  const card=e=>{const d=new Date(e.starts_at),f=o=>d.toLocaleDateString('fr-FR',o);
-  return `<button class="ev" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info">${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
+  return `<button class="ev ${e.kind}" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info"><span class="tag">${e.kind==='match'?'MATCH':'ENTRAÎNEMENT'}${e.place?' · '+esc(e.place):''}</span>${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
  const past=D.events.filter(x=>new Date(x.starts_at)<Date.now()-864e5),next=D.events.filter(x=>!past.includes(x));
+ const nx=next[0],hero=nx?`<button class="hero" onclick="go({ev:'${nx.id}',sub:'infos'})"><span class="tag">PROCHAIN RENDEZ-VOUS</span><b>${esc(title(nx))}</b>${new Date(nx.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${hm(nx.starts_at)}${nx.place?' · '+esc(nx.place):''}</button>`:'';
  return `<h1>Calendrier${c.staff?btn('＋ Ajouter',"go({ev:'new'})",'p'):''}</h1>`+(c.roles.length?'':'<div class="box">Le calendrier est visible par les membres de l’équipe.</div>')+
-  `<h2>À venir</h2><div class="list">${next.map(card).join('')||'Aucun événement.'}</div>`+(past.length?`<h2>Terminés</h2><div class="list">${past.reverse().map(card).join('')}</div>`:'');
+  `${hero}<h2>À venir</h2><div class="list">${next.map(card).join('')||'Aucun événement.'}</div>`+(past.length?`<h2>Terminés</h2><div class="list">${past.reverse().map(card).join('')}</div>`:'');
 }
 function form(c,e={}){
  const i=(n,l,v,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}"${n==='at'?' required':''}></label>`;
@@ -95,13 +125,14 @@ function form(c,e={}){
 function detail(c,e){
  const rp=id=>D.replies.find(r=>r.event_id===e.id&&r.player_id===id),cv=D.conv.find(x=>x.event_id===e.id),sel=D.cp.filter(x=>x.event_id===e.id).map(x=>x.player_id);
  const state=id=>!rp(id)?'En attente':rp(id).coming?'Présent':'Absent',n=s=>c.players.filter(p=>state(p.id)===s).length;
- const tabs=[['infos','Infos'],['pres','Présences']].concat(e.kind==='match'?[['conv','Convocation']]:[]);
+ const tabs=[['infos','Infos'],['pres','Présences']].concat(e.kind==='match'?[['conv','Convocation'],['compo','Composition']]:[]);
  let h=`<h1><span>${btn('‹',"go({ev:null})")} ${esc(title(e))}</span></h1><div class="sub">${tabs.map(([k,l])=>btn(l,`go({sub:'${k}'})`,V.sub===k?'on':'')).join('')}</div>`;
  if(c.player){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
  if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
   `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p></div>`+
   (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn('Supprimer',`del(this,'${e.id}')`)}</div>`:'');
  else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
+ else if(V.sub==='compo')h+=compo(c,e,cv,sel);
  else{
   if(c.player&&cv&&cv.published)h+=`<div class="box"><b>${sel.includes(D.uid)?'Tu es convoqué':'Tu n’es pas convoqué'}</b>${sel.includes(D.uid)?'<br>'+esc(cv.meet_place)+(cv.meet_at?' à '+hm(cv.meet_at):''):''}</div>`;
   if(c.staff&&(c.coach||!cv||!cv.published))h+=`<form onsubmit="convoke(event,'${e.id}')"><h2>${!cv?'À préparer':cv.published?'Publiée':'Brouillon à valider'}</h2>${c.players.map(p=>`<label><input type="checkbox" name="p" value="${p.id}"${sel.includes(p.id)?' checked':''}>${esc(p.full_name)} (${state(p.id)})</label>`).join('')}
@@ -143,7 +174,7 @@ async function effort(x,event_id){x.preventDefault();const d=new FormData(x.targ
 async function status(player_id,v){if(v)done(await sb.from('statuses').insert({team_id:V.team,player_id,status:v}))}
 function members(c){
  if(!c.team)return '<h1>Membres</h1><div class="box">Crée d’abord un club dans Autres.</div>';
- let h='<h1>Membres</h1><div class="box">'+D.people.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><span>${D.mem.filter(m=>m.team_id===V.team&&m.user_id===p.id).map(m=>R[m.role]).join(', ')}</span></div>`).join('')+'</div>';
+ let h='<h1>Membres</h1><div class="box">'+D.people.map(p=>`<div class="row"><span><span class="ini">${esc(p.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span>${esc(p.full_name)}</span><span>${D.mem.filter(m=>m.team_id===V.team&&m.user_id===p.id).map(m=>R[m.role]).join(', ')}</span></div>`).join('')+'</div>';
  if(c.manage||c.coach)h+=`<form onsubmit="send(event,'member')"><h2>Ajouter un membre</h2><select name="role">${Object.entries(R).filter(([k])=>c.manage||k==='joueur').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input name="name" placeholder="Prénom et nom" required><label><input name="minor" type="checkbox" checked>Joueur mineur</label><button class="p">Créer le compte</button></form>`;
  return h;
 }
@@ -162,6 +193,44 @@ function logo(id,file){if(!file)return;const img=new Image();img.onload=async()=
  const top=Object.values(B).sort((a,b)=>b[0]-a[0])[0],o={logo_url:k.toDataURL('image/png')};
  if(top)o.color='#'+top.slice(1).map(v=>Math.round(v/top[0]).toString(16).padStart(2,'0')).join('');
  done(await sb.from('clubs').update(o).eq('id',id))};img.src=URL.createObjectURL(file)}
+const nameOf=id=>esc((D.people.find(p=>p.id===id)||{}).full_name||'Ancien membre');
+const FM={'4-3-3':[3,3,4,1],'4-4-2':[2,4,4,1],'4-2-3-1':[1,3,2,4,1],'3-5-2':[2,5,3,1],'3-4-3':[3,4,3,1]};
+function compo(c,e,cv,sel){
+ const l=D.lineups.find(x=>x.event_id===e.id),f=V.f&&c.staff?V.f:(l&&l.formation)||'4-3-3',slots=(l&&l.slots)||[];
+ if(!c.staff&&!l)return '<div class="box">Composition pas encore disponible.</div>';
+ const pool=sel.length?c.players.filter(p=>sel.includes(p.id)):c.players;
+ let i=11;const rows=FM[f].map(n=>{i-=n;const a=i;return '<div class="line">'+Array.from({length:n},(_,k)=>{const j=a+k,v=slots[j]||'';
+  return c.staff?`<select name="s${j}" aria-label="Poste ${j+1}"><option value="">+</option>${pool.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.full_name)}</option>`).join('')}</select>`:`<span>${v?nameOf(v):'—'}</span>`}).join('')+'</div>'}).join('');
+ if(!c.staff)return `<h2>${esc(f)}</h2><div class="pitch">${rows}</div>`;
+ return `<form style="display:block;padding:0;background:none;border:0;box-shadow:none;margin:0" onsubmit="lineup(event,'${e.id}','${f}')"><div class="box"><select aria-label="Dispositif" onchange="V.f=this.value;render()">${Object.keys(FM).map(k=>`<option${k===f?' selected':''}>${k}</option>`).join('')}</select></div><div class="pitch">${rows}</div><div class="box"><button class="p">Enregistrer la composition</button></div></form>`;
+}
+async function lineup(x,event_id,formation){x.preventDefault();const d=new FormData(x.target),slots=Array.from({length:11},(_,i)=>d.get('s'+i)||null),used=slots.filter(Boolean);
+ if(new Set(used).size!==used.length)return say('Un joueur est placé à deux postes.');
+ done(await sb.from('lineups').upsert({event_id,formation,slots}))}
+function messages(c){
+ const conv=D.convs.find(x=>x.id===V.conv),staffAny=c.roles.some(r=>r!=='joueur');
+ if(conv){const who=D.parts.filter(p=>p.conversation_id===conv.id).map(p=>nameOf(p.user_id)).join(', ');
+  return `<h1><span>${btn('‹','go({conv:null})')} ${esc(conv.title||'Discussion')}</span>${btn('↻','load()')}</h1><h2>${who}</h2><div class="box">${D.msgs.filter(m=>m.conversation_id===conv.id).map(m=>`<div class="bubble${m.author_id===D.uid?' me':''}"><b>${nameOf(m.author_id)}</b> <small>${hm(m.sent_at)}</small><br>${esc(m.body)}</div>`).join('')||'Aucun message.'}</div><form onsubmit="post(event,'${conv.id}')"><input name="body" placeholder="Ton message" required><button class="p">Envoyer</button></form>`}
+ let h=`<h1>Messagerie${btn('↻','load()')}</h1><h2>Discussions</h2><div class="list">${D.convs.map(x=>`<button class="ev" onclick="go({conv:'${x.id}'})"><b>${esc(x.title||'Discussion')}</b></button>`).join('')||'Aucune discussion.'}</div>`;
+ if(staffAny)h+=`<form onsubmit="newConv(event)"><h2>Nouvelle discussion</h2><input class="w" name="title" placeholder="Titre" required><div class="w">Avec un joueur mineur, ajoute un second membre du staff.</div>${D.people.filter(p=>p.id!==D.uid).map(p=>`<label><input type="checkbox" name="u" value="${p.id}">${esc(p.full_name)}</label>`).join('')}<button class="p">Créer</button></form>`;
+ h+='<h2>Sondages</h2>'+D.polls.map(p=>{const v=D.votes.filter(x=>x.poll_id===p.id),mine=v.find(x=>x.user_id===D.uid);
+  return `<div class="box"><b>${esc(p.question)}</b>${p.options.map((o,i)=>`<div class="row">${mine?`<span>${mine.choice===i?'✓ ':''}${esc(o)}</span>`:btn(esc(o),`vote('${p.id}',${i})`)}${c.staff?`<b>${v.filter(x=>x.choice===i).length}</b>`:''}</div>`).join('')}</div>`}).join('');
+ if(c.staff)h+='<form onsubmit="newPoll(event)"><h2>Nouveau sondage</h2><input name="q" placeholder="Question" required><input name="o" placeholder="Réponses séparées par ;" required><button class="p">Publier</button></form>';
+ return h;
+}
+async function newConv(x){x.preventDefault();const d=new FormData(x.target),others=d.getAll('u');if(!others.length)return say('Choisis au moins une personne.');
+ const {data,error}=await sb.from('conversations').insert({team_id:V.team,title:d.get('title')}).select().single();if(error)return say(error.message);
+ const r=await sb.from('participants').insert([D.uid,...others].map(user_id=>({conversation_id:data.id,user_id})));if(!r.error)V.conv=data.id;done(r)}
+async function post(x,conversation_id){x.preventDefault();const r=await sb.from('messages').insert({conversation_id,body:x.target.body.value});
+ if(r.error&&r.error.code==='42501')return say('Envoi refusé : avec un joueur mineur, il faut deux membres du staff dans la discussion.');done(r)}
+async function newPoll(x){x.preventDefault();const d=new FormData(x.target),options=d.get('o').split(';').map(t=>t.trim()).filter(Boolean);
+ if(options.length<2)return say('Il faut au moins deux réponses.');done(await sb.from('polls').insert({team_id:V.team,question:d.get('q'),options}))}
+async function vote(poll_id,choice){done(await sb.from('poll_votes').insert({poll_id,user_id:D.uid,choice}))}
+function stats(c){
+ const past=D.events.filter(e=>new Date(e.starts_at)<new Date()),list=c.staff?c.players:c.players.filter(p=>p.id===D.uid);
+ return `<h1>Statistiques</h1><h2>Présences annoncées · ${past.length} événement(s) passé(s)</h2><div class="box">${list.map(p=>{const n=past.filter(e=>D.replies.some(r=>r.event_id===e.id&&r.player_id===p.id&&r.coming)).length,pc=past.length?Math.round(100*n/past.length):0;
+  return `<div class="row"><div style="flex:1">${esc(p.full_name)}<div class="bar"><i style="width:${pc}%"></i></div></div><b>${n}/${past.length} · ${pc} %</b></div>`}).join('')||'Visible par le coach, l’adjoint et les joueurs de l’équipe.'}</div>`;
+}
 async function done(r){say(r.error?r.error.message:'');if(!r.error)await load()}
 async function login(x){x.preventDefault();const f=x.target,l=f.l.value.trim().toLowerCase();const {error}=await sb.auth.signInWithPassword({email:l.includes('@')?l:l+'@reperestaff.local',password:f.p.value.trim()});say(error?'Identifiant ou code incorrect.':'');if(!error)load()}
 async function logout(){await sb.auth.signOut();V={tab:'cal'};say('');load()}
@@ -188,4 +257,3 @@ async function convoke(x,event_id){x.preventDefault();const d=new FormData(x.tar
  done(r)}
 load();
 </script></body></html>
-
