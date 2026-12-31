@@ -99,7 +99,9 @@ function render(){
  app.className=D?'in':'';
  if(!D){app.innerHTML='<form style="max-width:420px;margin:12vh auto;border-radius:16px;grid-template-columns:1fr" onsubmit="login(event)"><h2>RepèreStaff</h2><input name="l" placeholder="Identifiant" autocapitalize="none" required><input name="p" type="password" placeholder="Code ou mot de passe" required><button class="p">Se connecter</button></form>';return}
  const c=ctx();theme((c.club&&c.club.color)||'#c8f135');
- let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more','Autres','⚙️']].map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
+ const allow=D.mine.length?null:D.man.length?['mem','more']:D.admin?['more']:['more'];
+ if(allow&&!allow.includes(V.tab))V.tab=allow[0];
+ let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more',D.admin&&!D.mine.length?'Clubs':'Autres','⚙️']].filter(([k])=>!allow||allow.includes(k)).map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
  if(c.team)h+=`<header>${c.club.logo_url?`<img class="mark" src="${esc(c.club.logo_url)}" alt=""><img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
  h+=V.tab==='cal'?calendar(c):V.tab==='mem'?members(c):V.tab==='forme'?forme(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
  app.innerHTML=h;
@@ -130,6 +132,7 @@ function detail(c,e){
  if(c.player){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
  if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
   `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p></div>`+
+  (c.staff&&e.kind==='match'?`<div class="box"><a href="match.html?e=${e.id}"><button type="button" class="p">▶ Match en direct</button></a></div>`:'')+
   (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn('Supprimer',`del(this,'${e.id}')`)}</div>`:'');
  else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
  else if(V.sub==='compo')h+=compo(c,e,cv,sel);
