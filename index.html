@@ -48,6 +48,8 @@ nav .on{background:color-mix(in srgb,var(--c) 22%,transparent);color:#fff}
 .ini{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--d);font-weight:700;font-size:13px;margin-right:10px;vertical-align:middle}
 @media(min-width:900px){#app.in{padding-left:112px}nav{position:fixed;left:0;top:0;bottom:0;width:112px;align-items:center;border-right:1px solid var(--l)}nav div{flex-direction:column;gap:10px;overflow:visible}}
 @media(max-width:899px){#app.in{padding-bottom:92px}nav{position:fixed;left:0;right:0;bottom:0;top:auto;padding:6px}nav button{padding:4px 7px;font-size:11px}header{margin:10px 12px 0}.box,form,.sub{margin-left:12px;margin-right:12px}.hero{width:calc(100% - 24px);margin:0 12px}h1,h2,.list{padding-left:14px;padding-right:14px}}
+summary{margin:0 24px 12px;padding:14px 18px;border-radius:14px;background:var(--d);font-weight:700;cursor:pointer;list-style:none}@media(max-width:899px){summary{margin-left:12px;margin-right:12px}}
+form .s select,form .m input,form .s input[type=text],form .s input[type=date],form .s input[type=datetime-local]{width:100%}form.match .s,form:not(.match) .m{display:none}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"></head><body><div id="msg" role="status" hidden></div><div id="app">Chargement…</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -111,29 +113,30 @@ function calendar(c){
  if(V.ev==='new')return form(c);
  const e=D.events.find(x=>x.id===V.ev);if(e)return detail(c,e);
  const card=e=>{const d=new Date(e.starts_at),f=o=>d.toLocaleDateString('fr-FR',o);
-  return `<button class="ev ${e.kind}" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info"><span class="tag">${e.kind==='match'?'MATCH':'ENTRAÎNEMENT'}${e.place?' · '+esc(e.place):''}</span>${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
+  return `<button class="ev ${e.kind}" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info"><span class="tag">${e.cancelled?'<span style="color:#ff5d5d">ANNULÉ · </span>':''}${e.kind==='match'?'MATCH':'ENTRAÎNEMENT'}${e.place?' · '+esc(e.place):''}</span>${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
  const past=D.events.filter(x=>new Date(x.starts_at)<Date.now()-864e5),next=D.events.filter(x=>!past.includes(x));
- const nx=next[0],hero=nx?`<button class="hero" onclick="go({ev:'${nx.id}',sub:'infos'})"><span class="tag">PROCHAIN RENDEZ-VOUS</span><b>${esc(title(nx))}</b>${new Date(nx.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${hm(nx.starts_at)}${nx.place?' · '+esc(nx.place):''}</button>`:'';
+ const nx=next.find(e=>!e.cancelled),hero=nx?`<button class="hero" onclick="go({ev:'${nx.id}',sub:'infos'})"><span class="tag">PROCHAIN RENDEZ-VOUS</span><b>${esc(title(nx))}</b>${new Date(nx.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${hm(nx.starts_at)}${nx.place?' · '+esc(nx.place):''}</button>`:'';
  return `<h1>Calendrier${c.staff?btn('＋ Ajouter',"go({ev:'new'})",'p'):''}</h1>`+(c.roles.length?'':'<div class="box">Le calendrier est visible par les membres de l’équipe.</div>')+
   `${hero}<h2>À venir</h2><div class="list">${next.map(card).join('')||'Aucun événement.'}</div>`+(past.length?`<h2>Terminés</h2><div class="list">${past.reverse().map(card).join('')}</div>`:'');
 }
 function form(c,e={}){
  const i=(n,l,v,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}"${n==='at'?' required':''}></label>`;
- return `<form onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind"><option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option></select></label>
- ${i('at','Début',local(e.starts_at),'datetime-local')}${i('end','Fin',local(e.ends_at),'datetime-local')}${i('place','Lieu / rendez-vous',e.place)}${i('opponent','Adversaire (match)',e.opponent)}${i('score_us','Nos buts',e.score_us,'number')}${i('score_them','Buts adverses',e.score_them,'number')}
- <label>Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label>${i('subtheme','Sous-thème',e.subtheme)}${i('note','Note',e.note)}
- <div class="w">${['Physique','Technique','Tactique','Mentale'].map(x=>`<label><input type="checkbox" name="focus" value="${x}"${(e.focus||[]).includes(x)?' checked':''}>${x}</label> `).join('')}</div><button class="p">Enregistrer</button>${btn('Annuler',e.id?"render()":"go({ev:null})")}</form>`;
+ return `<form class="${e.kind==='match'?'match':''}" onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind" onchange="this.form.classList.toggle('match',this.value==='match')"><option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option></select></label>
+ ${i('at','Début',local(e.starts_at),'datetime-local')}<div class="s">${i('end','Fin',local(e.ends_at),'datetime-local')}</div>${i('place','Lieu / rendez-vous',e.place)}<div class="m">${i('opponent','Adversaire',e.opponent)}</div>${e.id?`<div class="m">${i('score_us','Nos buts',e.score_us,'number')}</div><div class="m">${i('score_them','Buts adverses',e.score_them,'number')}</div>`:''}
+ <label class="s">Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label><div class="s">${i('subtheme','Sous-thème',e.subtheme)}</div><div class="s">${i('note','Note',e.note)}</div>${e.id?'':`<label class="s">Répéter chaque semaine jusqu’au (facultatif)<input type="date" name="until"></label>`}
+ <div class="w s">${['Physique','Technique','Tactique','Mentale'].map(x=>`<label><input type="checkbox" name="focus" value="${x}"${(e.focus||[]).includes(x)?' checked':''}>${x}</label> `).join('')}</div><button class="p">Enregistrer</button>${btn('Annuler',e.id?"render()":"go({ev:null})")}</form>`;
 }
 function detail(c,e){
  const rp=id=>D.replies.find(r=>r.event_id===e.id&&r.player_id===id),cv=D.conv.find(x=>x.event_id===e.id),sel=D.cp.filter(x=>x.event_id===e.id).map(x=>x.player_id);
  const state=id=>!rp(id)?'En attente':rp(id).coming?'Présent':'Absent',n=s=>c.players.filter(p=>state(p.id)===s).length;
  const tabs=[['infos','Infos'],['pres','Présences']].concat(e.kind==='match'?[['conv','Convocation'],['compo','Composition']]:[]);
  let h=`<h1><span>${btn('‹',"go({ev:null})")} ${esc(title(e))}</span></h1><div class="sub">${tabs.map(([k,l])=>btn(l,`go({sub:'${k}'})`,V.sub===k?'on':'')).join('')}</div>`;
- if(c.player){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
+ if(e.cancelled)h+='<div class="box" style="color:#ff5d5d"><b>ANNULÉ</b></div>';
+ if(c.player&&!e.cancelled){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
  if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
   `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p></div>`+
   (c.staff&&e.kind==='match'?`<div class="box"><a href="match.html?e=${e.id}"><button type="button" class="p">▶ Match en direct</button></a></div>`:'')+
-  (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn('Supprimer',`del(this,'${e.id}')`)}</div>`:'');
+  (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn(e.cancelled?'Rétablir':'Annuler la séance',`cancel('${e.id}',${!e.cancelled})`)} ${btn('Supprimer',`del(this,'${e.id}')`)} ${e.series_id?btn('Supprimer celle-ci et les suivantes',`delSeries(this,'${e.id}')`):''}</div>`:'');
  else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
  else if(V.sub==='compo')h+=compo(c,e,cv,sel);
  else{
@@ -156,7 +159,7 @@ function forme(c){
  let h='<h1>Forme</h1>';
  if(c.player){
   const now=new Date(),w=D.well.find(x=>x.player_id===D.uid)||{};
-  const training=D.events.some(e=>e.kind==='seance'&&new Date(e.starts_at).toDateString()===now.toDateString());
+  const training=D.events.some(e=>e.kind==='seance'&&!e.cancelled&&new Date(e.starts_at).toDateString()===now.toDateString());
   h+=training&&now.getHours()>=5?`<form onsubmit="wellness(event)"><h2>Questionnaire du jour${w.player_id?' (envoyé, modifiable)':''}</h2><label>Coucher<input type="time" name="bed" value="${(w.bed||'').slice(0,5)}" required></label><label>Réveil<input type="time" name="wake" value="${(w.wake||'').slice(0,5)}" required></label>${Object.entries(Q).map(([k,l])=>nums(k,l,1,w[k]??'')).join('')}${nums('pain','Douleur (0 = aucune, 10 = maximale)',0,w.pain??0)}<label>Où as-tu mal ?<input name="pain_zone" value="${esc(w.pain_zone)}"></label><label><input type="checkbox" name="sick"${w.sick?' checked':''}>Je suis malade</label><button class="p">Envoyer</button></form>`:'<div class="box">Le questionnaire ouvre à 5 h les jours d’entraînement.</div>';
   D.events.filter(e=>{const age=now-new Date(e.starts_at);return age>0&&age<1728e5&&!D.rpe.some(r=>r.event_id===e.id&&r.player_id===D.uid)}).forEach(e=>h+=`<form onsubmit="effort(event,'${e.id}')"><h2>RPE · ${esc(title(e))}</h2>${nums('rpe','Difficulté (10 = maximale)')}<label>Durée en minutes<input type="number" name="minutes" min="1" max="300" required></label><button class="p">Envoyer</button></form>`);
  }
@@ -177,8 +180,10 @@ async function effort(x,event_id){x.preventDefault();const d=new FormData(x.targ
 async function status(player_id,v){if(v)done(await sb.from('statuses').insert({team_id:V.team,player_id,status:v}))}
 function members(c){
  if(!c.team)return '<h1>Membres</h1><div class="box">Crée d’abord un club dans Autres.</div>';
- let h='<h1>Membres</h1><div class="box">'+D.people.map(p=>`<div class="row"><span><span class="ini">${esc(p.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span>${esc(p.full_name)}</span><span>${D.mem.filter(m=>m.team_id===V.team&&m.user_id===p.id).map(m=>R[m.role]).join(', ')}</span></div>`).join('')+'</div>';
- if(c.manage||c.coach)h+=`<form onsubmit="send(event,'member')"><h2>Ajouter un membre</h2><select name="role">${Object.entries(R).filter(([k])=>c.manage||k==='joueur').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input name="name" placeholder="Prénom et nom" required><label><input name="minor" type="checkbox" checked>Joueur mineur</label><button class="p">Créer le compte</button></form>`;
+ let h='<h1>Membres</h1>'+Object.entries(R).map(([k,label])=>{
+  const l=D.people.filter(p=>D.mem.some(m=>m.team_id===V.team&&m.user_id===p.id&&m.role===k));
+  return l.length?`<h2>${label} · ${l.length}</h2><div class="box">${l.map(p=>`<div class="row"><span><span class="ini">${esc(p.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span>${esc(p.full_name)}</span></div>`).join('')}</div>`:''}).join('');
+ if(c.manage||c.coach)h+=`<details><summary>＋ Ajouter un membre</summary><form onsubmit="send(event,'member')"><select name="role">${Object.entries(R).filter(([k])=>c.manage||k==='joueur').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input name="name" placeholder="Prénom et nom" required><label><input name="minor" type="checkbox" checked>Joueur mineur</label><button class="p">Créer le compte</button></form></details>`;
  return h;
 }
 function more(){
@@ -215,10 +220,10 @@ function messages(c){
  if(conv){const who=D.parts.filter(p=>p.conversation_id===conv.id).map(p=>nameOf(p.user_id)).join(', ');
   return `<h1><span>${btn('‹','go({conv:null})')} ${esc(conv.title||'Discussion')}</span>${btn('↻','load()')}</h1><h2>${who}</h2><div class="box">${D.msgs.filter(m=>m.conversation_id===conv.id).map(m=>`<div class="bubble${m.author_id===D.uid?' me':''}"><b>${nameOf(m.author_id)}</b> <small>${hm(m.sent_at)}</small><br>${esc(m.body)}</div>`).join('')||'Aucun message.'}</div><form onsubmit="post(event,'${conv.id}')"><input name="body" placeholder="Ton message" required><button class="p">Envoyer</button></form>`}
  let h=`<h1>Messagerie${btn('↻','load()')}</h1><h2>Discussions</h2><div class="list">${D.convs.map(x=>`<button class="ev" onclick="go({conv:'${x.id}'})"><b>${esc(x.title||'Discussion')}</b></button>`).join('')||'Aucune discussion.'}</div>`;
- if(staffAny)h+=`<form onsubmit="newConv(event)"><h2>Nouvelle discussion</h2><input class="w" name="title" placeholder="Titre" required><div class="w">Avec un joueur mineur, ajoute un second membre du staff.</div>${D.people.filter(p=>p.id!==D.uid).map(p=>`<label><input type="checkbox" name="u" value="${p.id}">${esc(p.full_name)}</label>`).join('')}<button class="p">Créer</button></form>`;
+ if(staffAny)h+=`<details><summary>＋ Nouvelle discussion</summary><form onsubmit="newConv(event)"><input class="w" name="title" placeholder="Titre" required><div class="w">Avec un joueur mineur, ajoute un second membre du staff.</div>${D.people.filter(p=>p.id!==D.uid).map(p=>`<label><input type="checkbox" name="u" value="${p.id}">${esc(p.full_name)}</label>`).join('')}<button class="p">Créer</button></form></details>`;
  h+='<h2>Sondages</h2>'+D.polls.map(p=>{const v=D.votes.filter(x=>x.poll_id===p.id),mine=v.find(x=>x.user_id===D.uid);
   return `<div class="box"><b>${esc(p.question)}</b>${p.options.map((o,i)=>`<div class="row">${mine?`<span>${mine.choice===i?'✓ ':''}${esc(o)}</span>`:btn(esc(o),`vote('${p.id}',${i})`)}${c.staff?`<b>${v.filter(x=>x.choice===i).length}</b>`:''}</div>`).join('')}</div>`}).join('');
- if(c.staff)h+='<form onsubmit="newPoll(event)"><h2>Nouveau sondage</h2><input name="q" placeholder="Question" required><input name="o" placeholder="Réponses séparées par ;" required><button class="p">Publier</button></form>';
+ if(c.staff)h+='<details><summary>＋ Nouveau sondage</summary><form onsubmit="newPoll(event)"><input name="q" placeholder="Question" required><input name="o" placeholder="Réponses séparées par ;" required><button class="p">Publier</button></form></details>';
  return h;
 }
 async function newConv(x){x.preventDefault();const d=new FormData(x.target),others=d.getAll('u');if(!others.length)return say('Choisis au moins une personne.');
@@ -230,7 +235,7 @@ async function newPoll(x){x.preventDefault();const d=new FormData(x.target),opti
  if(options.length<2)return say('Il faut au moins deux réponses.');done(await sb.from('polls').insert({team_id:V.team,question:d.get('q'),options}))}
 async function vote(poll_id,choice){done(await sb.from('poll_votes').insert({poll_id,user_id:D.uid,choice}))}
 function stats(c){
- const past=D.events.filter(e=>new Date(e.starts_at)<new Date()),list=c.staff?c.players:c.players.filter(p=>p.id===D.uid);
+ const past=D.events.filter(e=>!e.cancelled&&new Date(e.starts_at)<new Date()),list=c.staff?c.players:c.players.filter(p=>p.id===D.uid);
  return `<h1>Statistiques</h1><h2>Présences annoncées · ${past.length} événement(s) passé(s)</h2><div class="box">${list.map(p=>{const n=past.filter(e=>D.replies.some(r=>r.event_id===e.id&&r.player_id===p.id&&r.coming)).length,pc=past.length?Math.round(100*n/past.length):0;
   return `<div class="row"><div style="flex:1">${esc(p.full_name)}<div class="bar"><i style="width:${pc}%"></i></div></div><b>${n}/${past.length} · ${pc} %</b></div>`}).join('')||'Visible par le coach, l’adjoint et les joueurs de l’équipe.'}</div>`;
 }
@@ -247,7 +252,20 @@ async function send(x,action){x.preventDefault();const f=x.target,b=f.querySelec
 async function save(x,id){x.preventDefault();const d=new FormData(x.target),iso=k=>d.get(k)?new Date(d.get(k)).toISOString():null;
  const o={team_id:V.team,kind:d.get('kind'),starts_at:iso('at'),ends_at:iso('end'),focus:d.getAll('focus')};
  for(const k of ['place','opponent','phase','subtheme','note','score_us','score_them'])o[k]=d.get(k)||null;
- const r=id?await sb.from('events').update(o).eq('id',id):await sb.from('events').insert(o);if(!r.error)V.ev=id||null;done(r)}
+ if(o.kind==='match'){o.ends_at=o.phase=o.subtheme=o.note=null;o.focus=[];d.delete('until')}else o.opponent=o.score_us=o.score_them=null;
+ let r;
+ if(id)r=await sb.from('events').update(o).eq('id',id);
+ else if(d.get('until')){
+  const rows=[],series_id=crypto.randomUUID(),last=new Date(d.get('until')+'T23:59'),first=new Date(d.get('at'));
+  if(last<first)return say('La date de fin de répétition précède la première séance.');
+  const shift=(v,n)=>{if(!v)return null;const x=new Date(v);x.setDate(x.getDate()+7*n);return x};
+  for(let n=0;n<60&&shift(d.get('at'),n)<=last;n++)rows.push({...o,series_id,starts_at:shift(d.get('at'),n).toISOString(),ends_at:d.get('end')?shift(d.get('end'),n).toISOString():null});
+  r=await sb.from('events').insert(rows);
+ }else r=await sb.from('events').insert(o);
+ if(!r.error)V.ev=id||null;done(r)}
+async function cancel(id,cancelled){done(await sb.from('events').update({cancelled}).eq('id',id))}
+async function delSeries(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}
+ const e=D.events.find(x=>x.id===id);V.ev=null;done(await sb.from('events').delete().eq('series_id',e.series_id).gte('starts_at',e.starts_at))}
 function edit(id){app.innerHTML=form(ctx(),D.events.find(e=>e.id===id))}
 async function del(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}V.ev=null;done(await sb.from('events').delete().eq('id',id))}
 async function answer(event_id,coming){done(await sb.from('replies').upsert({event_id,player_id:D.uid,coming}))}
