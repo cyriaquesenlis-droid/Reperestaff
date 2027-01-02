@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RepèreStaff</title>
+<meta name="claude:search" content="Maquette du site vitrine de RepèreStaff, une application de staff de football : démo interactive par rôle, couleurs de club et demande de devis à la carte.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f5f8;--s:#fff;--t:#0c1118;--m:#5d6875;--l:#dde2e9;--c:#c8f135}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1118;--s:#151c26;--t:#eef2f6;--m:#98a5b4;--l:#273242}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1118;--s:#151c26;--t:#eef2f6;--m:#98a5b4;--l:#273242}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,h3,.n{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;text-transform:uppercase;line-height:1;margin:0 0 10px}
+h1{font-size:clamp(44px,9vw,86px)}h2{font-size:clamp(32px,5vw,48px)}h3{font-size:24px}p{margin:0 0 14px;color:var(--m)}
+.w{max-width:1000px;margin:auto;padding:48px 20px}
+.hero{background:radial-gradient(circle at 85% 20%,#1d3352,#0c1118 60%);color:#fff;overflow:hidden}.hero p{color:#b9c6d6;max-width:46ch;font-size:19px}
+nav{display:flex;gap:16px;flex-wrap:wrap;max-width:1000px;margin:auto;padding:16px 20px}nav b{margin-right:auto}nav a{color:#fff;text-decoration:none}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:30px;align-items:center}
+h1 em{color:var(--c);font-style:normal}
+.phone{width:250px;margin:auto;background:#151c26;border:8px solid #2b3647;border-radius:36px;padding:16px;transform:rotate(3deg);box-shadow:0 30px 60px #0009}
+.tile{background:#202a38;border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between}.tile b{color:var(--c)}
+button,.btn,input,select{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--l);padding:10px 16px;background:var(--s);color:var(--t);cursor:pointer}
+.btn,.go,button.on{background:var(--c);border-color:var(--c);color:#0c1118;text-decoration:none;display:inline-block}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.card{background:var(--s);border:1px solid var(--l);border-radius:18px;padding:20px}
+.app{border-top:6px solid var(--c);box-shadow:0 20px 40px #0002}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--l);flex-wrap:wrap}
+input[type=range]{width:100%;padding:0;accent-color:var(--c)}.n{font-size:52px}
+label.card{display:flex;gap:10px;cursor:pointer}
+</style></head><body>
+<header class="hero"><nav><b class="n" style="font-size:24px;margin:0 auto 0 0">RepèreStaff</b><a href="#demo">Démo</a><a href="#devis">Devis</a></nav>
+<div class="w split"><div><h1>Un staff.<br><em>Un seul terrain</em><br>de travail.</h1><p>Chaque éducateur a son écran. Les joueurs répondent depuis leur téléphone. Tu payes les modules dont ton équipe a besoin.</p><a class="btn" href="#demo">Essayer la démo</a></div>
+<div class="phone"><h3>Aujourd’hui</h3><div class="tile">Séance<b>18 h 30</b></div><div class="tile">Disponibles<b>16/19</b></div><div class="tile">Alertes forme<b>2</b></div><div class="tile">Match samedi<b>15 h</b></div></div></div></header>
+<section class="w" id="demo"><h2>Une démo par rôle</h2><p>Touche et essaie. Les joueurs sont fictifs.</p><div class="row" id="tabs"></div><div class="card app" id="screen"></div>
+<p style="margin-top:14px">Aux couleurs de ton club :</p><div class="row" id="clubs"></div></section>
+<section class="w" id="devis"><h2>Ton devis à la carte</h2><p>Pas de kiné ni d’analyste ? Ne prends pas leurs modules.</p>
+<div class="split" id="mods"></div><div class="row" style="margin-top:16px"><select id="nb" onchange="recap()"><option>1 équipe</option><option>2 à 5 équipes</option><option>6 équipes et plus</option></select><input id="mail" type="email" placeholder="Ton e-mail"><button class="go" onclick="$('ok').textContent=$('mail').value.includes('@')?'Maquette : la demande n’est pas envoyée.':'Indique un e-mail valide.'">Demander le devis</button></div>
+<div class="card"><h3>Ta sélection</h3><p id="rec"></p><p id="ok" role="status"></p></div></section>
+<script>
+const $=i=>document.getElementById(i);
+const P=['Adam','Hugo','Ilyes','Lucas'];
+let role='Coach',club='#c8f135',st={},msg='';
+const line=(a,b)=>`<div class="line"><span>${a}</span><span>${b}</span></div>`;
+const cyc=(k,vals)=>`<button onclick="st['${k}']=((st['${k}']||0)+1)%${vals.length};msg='';draw()">${vals[st[k]||0]}</button>`;
+const act=(l,m)=>`<p style="margin-top:12px"><button class="go" onclick="msg='${m}';draw()">${l}</button></p>`;
+const slide=(k,l,d,max)=>line(l+' : <b id="v'+k+'">'+(st[k]??d)+'</b>','')+`<input type="range" min="1" max="${max}" value="${st[k]??d}" aria-label="${l}" oninput="st['${k}']=+this.value;$('v${k}').textContent=this.value;load()">`;
+const D={
+Coach:()=>'<h3>Convocation samedi</h3>'+P.map(p=>line(p,cyc('c'+p,['Convoqué','Non convoqué']))).join('')+act('Valider et publier','Convocation publiée aux joueurs.'),
+Adjoint:()=>'<h3>Présences séance</h3>'+P.map(p=>line(p,cyc('a'+p,['Sans réponse','Présent','Absent']))).join('')+act('Relancer','Relance envoyée aux joueurs sans réponse.'),
+'Prépa':()=>'<h3>Charge de la séance</h3>'+slide('rpe','RPE',6,10)+slide('dur','Durée en minutes',90,150)+'<p>Charge interne</p><div class="n" id="load"></div>',
+'Kiné':()=>'<h3>Statuts</h3>'+P.map(p=>line(p,cyc('k'+p,['Disponible','Incertain','Blessé','Malade','Indisponible']))).join(''),
+Analyste:()=>'<h3>Montages du match</h3>'+['Pertes de balle','Sorties de pression','Coups de pied arrêtés'].map((m,i)=>line(m,cyc('m'+i,['Envoyer','Envoyé']))).join('')+act('Proposer un rendez-vous vidéo','Rendez-vous ajouté au calendrier : mardi 17 h.'),
+Joueur:()=>'<h3>Comment vas-tu ?</h3>'+slide('som','Sommeil',7,10)+slide('ene','Énergie',7,10)+slide('crb','Courbatures (10 = aucune)',8,10)+act('Envoyer','Réponses enregistrées dans la démo.')};
+function load(){if($('load'))$('load').textContent=(st.rpe??6)*(st.dur??90)+' UA'}
+function draw(){
+ $('tabs').innerHTML=Object.keys(D).map(n=>`<button class="${n===role?'on':''}" onclick="role='${n}';msg='';draw()">${n}</button>`).join('');
+ $('screen').innerHTML=D[role]()+(msg?`<p role="status" style="margin-top:8px">✓ ${msg}</p>`:'');load();
+ $('clubs').innerHTML=[['Citron','#c8f135'],['Ciel','#5cc8ff'],['Orange','#ffa04d'],['Corail','#ff7a7a']].map(c=>`<button class="${c[1]===club?'on':''}" onclick="club='${c[1]}';document.documentElement.style.setProperty('--c',club);draw()">${c[0]}</button>`).join('')}
+const M=[['Socle','Coach, adjoint et joueurs : calendrier, présences, convocations.'],['Préparation physique','Forme, charge, tests, programmes.'],['Kiné','Blessures et reprise.'],['Analyse vidéo','Montages, rapports, rendez-vous.']];
+$('mods').innerHTML=M.map((m,i)=>`<label class="card"><input type="checkbox" value="${m[0]}" onchange="recap()" ${i?'':'checked disabled'}><span><h3>${m[0]}</h3>${m[1]}</span></label>`).join('');
+function recap(){$('rec').textContent=[...document.querySelectorAll('#mods input:checked')].map(i=>i.value).join(' + ')+' · '+$('nb').value+' · prix sur devis'}
+draw();recap();
+</script></body></html>
