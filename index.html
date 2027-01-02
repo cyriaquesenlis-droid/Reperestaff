@@ -7,7 +7,7 @@
 nav{position:sticky;top:0;background:var(--h);padding:10px;display:flex;justify-content:center;z-index:2}
 nav div{display:flex;gap:2px;background:#2a2a2c;border-radius:30px;padding:4px;max-width:100%;overflow-x:auto}
 button,input,select{font:inherit;color:var(--t);background:#2a2a2c;border:1px solid var(--l);border-radius:10px;padding:11px 16px;min-width:0}
-input,select{width:100%}input[type=checkbox]{width:auto;margin-right:8px}
+input,select,textarea{width:100%}textarea{font:inherit;color:var(--t);background:#2a2a2c;border:1px solid var(--l);border-radius:10px;padding:10px}input[type=checkbox]{width:auto;margin-right:8px}
 nav button,.sub button{background:none;border:0;white-space:nowrap}nav button{border-radius:24px}nav .on{background:#444448;color:var(--c);font-weight:700}
 button.p{background:var(--c);color:var(--on);border:0;font-weight:700}
 header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--h);border-top:3px solid var(--c);flex-wrap:wrap}
@@ -83,7 +83,8 @@ async function load(){
  const [well,stat,rpe]=V.team?await Promise.all([get(sb.from('wellness').select('*').eq('team_id',V.team).eq('day',today)),get(sb.from('statuses').select('*').eq('team_id',V.team).order('set_at')),inE('rpe')]):[[],[],[]];
  const team=t=>V.team?get(sb.from(t).select('*').eq('team_id',V.team)):[];
  const [convs,polls,parts,msgs,votes,lineups]=await Promise.all([team('conversations'),team('polls'),get(sb.from('participants').select('*')),get(sb.from('messages').select('*').order('sent_at')),get(sb.from('poll_votes').select('*')),inE('lineups')]);
- D={convs,polls,parts,msgs,votes,lineups,well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
+ const [records,matches]=await Promise.all([team('records'),inE('match_data')]);
+ D={records,matches,convs,polls,parts,msgs,votes,lineups,well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
  if(V.team&&mine.some(m=>m.team_id===V.team&&m.role==='coach'))D.alert=await get(sb.rpc('coach_alerts',{t:V.team}));
  render();
 }
@@ -103,9 +104,9 @@ function render(){
  const c=ctx();theme((c.club&&c.club.color)||'#c8f135');
  const allow=D.mine.length?null:D.man.length?['mem','more']:D.admin?['more']:['more'];
  if(allow&&!allow.includes(V.tab))V.tab=allow[0];
- let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more',D.admin&&!D.mine.length?'Clubs':'Autres','⚙️']].filter(([k])=>!allow||allow.includes(k)).map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
+ let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more',D.admin&&!D.mine.length?'Clubs':'Autres','⚙️']].filter(([k])=>!allow||allow.includes(k)).map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null,player:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
  if(c.team)h+=`<header>${c.club.logo_url?`<img class="mark" src="${esc(c.club.logo_url)}" alt=""><img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
- h+=V.tab==='cal'?calendar(c):V.tab==='mem'?members(c):V.tab==='forme'?forme(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
+ h+=V.tab==='cal'?calendar(c):V.tab==='mem'?(V.player?fiche(c):members(c)):V.tab==='forme'?forme(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
  app.innerHTML=h;
 }
 const title=e=>e.kind==='match'?'Match'+(e.opponent?' contre '+e.opponent:''):'Entraînement du '+new Date(e.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
@@ -123,7 +124,7 @@ function form(c,e={}){
  const i=(n,l,v,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}"${n==='at'?' required':''}></label>`;
  return `<form class="${e.kind==='match'?'match':''}" onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind" onchange="this.form.classList.toggle('match',this.value==='match')"><option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option></select></label>
  ${i('at','Début',local(e.starts_at),'datetime-local')}<div class="s">${i('end','Fin',local(e.ends_at),'datetime-local')}</div>${i('place','Lieu / rendez-vous',e.place)}<div class="m">${i('opponent','Adversaire',e.opponent)}</div>${e.id?`<div class="m">${i('score_us','Nos buts',e.score_us,'number')}</div><div class="m">${i('score_them','Buts adverses',e.score_them,'number')}</div>`:''}
- <label class="s">Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label><div class="s">${i('subtheme','Sous-thème',e.subtheme)}</div><div class="s">${i('note','Note',e.note)}</div>${e.id?'':`<label class="s">Répéter chaque semaine jusqu’au (facultatif)<input type="date" name="until"></label>`}
+ <label class="s">Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label><div class="s">${i('subtheme','Sous-thème',e.subtheme)}</div><div class="s">${i('note','Note',e.note)}</div><label class="w s">Groupes de travail et séquençage<textarea name="groups" rows="4">${esc(e.groups)}</textarea></label>${e.id?'':`<label class="s">Répéter chaque semaine jusqu’au (facultatif)<input type="date" name="until"></label>`}
  <div class="w s">${['Physique','Technique','Tactique','Mentale'].map(x=>`<label><input type="checkbox" name="focus" value="${x}"${(e.focus||[]).includes(x)?' checked':''}>${x}</label> `).join('')}</div><button class="p">Enregistrer</button>${btn('Annuler',e.id?"render()":"go({ev:null})")}</form>`;
 }
 function detail(c,e){
@@ -134,7 +135,7 @@ function detail(c,e){
  if(e.cancelled)h+='<div class="box" style="color:#ff5d5d"><b>ANNULÉ</b></div>';
  if(c.player&&!e.cancelled){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
  if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
-  `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p></div>`+
+  `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p>${e.groups?'<p style="white-space:pre-wrap">'+esc(e.groups)+'</p>':''}</div>`+
   (c.staff&&e.kind==='match'?`<div class="box"><a href="match.html?e=${e.id}"><button type="button" class="p">▶ Match en direct</button></a></div>`:'')+
   (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn(e.cancelled?'Rétablir':'Annuler la séance',`cancel('${e.id}',${!e.cancelled})`)} ${btn('Supprimer',`del(this,'${e.id}')`)} ${e.series_id?btn('Supprimer celle-ci et les suivantes',`delSeries(this,'${e.id}')`):''}</div>`:'');
  else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
@@ -182,7 +183,7 @@ function members(c){
  if(!c.team)return '<h1>Membres</h1><div class="box">Crée d’abord un club dans Autres.</div>';
  let h='<h1>Membres</h1>'+Object.entries(R).map(([k,label])=>{
   const l=D.people.filter(p=>D.mem.some(m=>m.team_id===V.team&&m.user_id===p.id&&m.role===k));
-  return l.length?`<h2>${label} · ${l.length}</h2><div class="box">${l.map(p=>`<div class="row"><span><span class="ini">${esc(p.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span>${esc(p.full_name)}</span></div>`).join('')}</div>`:''}).join('');
+  return l.length?`<h2>${label} · ${l.length}</h2><div class="box">${l.map(p=>`<div class="row" ${k==='joueur'&&(p.id===D.uid||c.roles.some(r=>r!=='joueur'))?`style="cursor:pointer" onclick="go({player:'${p.id}'})"`:''}><span><span class="ini">${esc(p.full_name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</span>${esc(p.full_name)}</span></div>`).join('')}</div>`:''}).join('');
  if(c.manage||c.coach)h+=`<details><summary>＋ Ajouter un membre</summary><form onsubmit="send(event,'member')"><select name="role">${Object.entries(R).filter(([k])=>c.manage||k==='joueur').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input name="name" placeholder="Prénom et nom" required><label><input name="minor" type="checkbox" checked>Joueur mineur</label><button class="p">Créer le compte</button></form></details>`;
  return h;
 }
@@ -236,9 +237,49 @@ async function newPoll(x){x.preventDefault();const d=new FormData(x.target),opti
 async function vote(poll_id,choice){done(await sb.from('poll_votes').insert({poll_id,user_id:D.uid,choice}))}
 function stats(c){
  const past=D.events.filter(e=>!e.cancelled&&new Date(e.starts_at)<new Date()),list=c.staff?c.players:c.players.filter(p=>p.id===D.uid);
- return `<h1>Statistiques</h1><h2>Présences annoncées · ${past.length} événement(s) passé(s)</h2><div class="box">${list.map(p=>{const n=past.filter(e=>D.replies.some(r=>r.event_id===e.id&&r.player_id===p.id&&r.coming)).length,pc=past.length?Math.round(100*n/past.length):0;
+ const acts={},n=D.matches.length;D.matches.forEach(m=>(m.data.ev||[]).forEach(x=>{if(['Changement','Permutation','Dispositif','Moment clé'].includes(x.a))return;(acts[x.a]||=[0,0])[x.team?1:0]++}));
+ const coll=n?`<h2>Collectif · ${n} match(s)</h2><div class="box">${Object.entries(acts).map(([a,[us,them]])=>`<div class="row"><b>${us}</b><span>${esc(a)}</span><b>${them}</b></div>`).join('')||'Aucune action.'}</div>`:'';
+ return `<h1>Statistiques</h1>${coll}<h2>Présences annoncées · ${past.length} événement(s) passé(s)</h2><div class="box">${list.map(p=>{const n=past.filter(e=>D.replies.some(r=>r.event_id===e.id&&r.player_id===p.id&&r.coming)).length,pc=past.length?Math.round(100*n/past.length):0;
   return `<div class="row"><div style="flex:1">${esc(p.full_name)}<div class="bar"><i style="width:${pc}%"></i></div></div><b>${n}/${past.length} · ${pc} %</b></div>`}).join('')||'Visible par le coach, l’adjoint et les joueurs de l’équipe.'}</div>`;
 }
+const CR={Gardien:['Arrêts','Sorties','Jeu au pied','Relance','Placement','Communication','Vitesse','Mental'],
+ 'Défenseur':['Duel','Placement','Jeu de tête','Relance','Anticipation','Vitesse','Communication','Mental'],
+ Milieu:['Technique','Passe','Vision','Pressing','Récupération','Endurance','Tactique','Mental'],
+ Attaquant:['Finition','Dribble','Appels','Jeu dos au but','Pressing','Vitesse','Technique','Mental']};
+const TS={'Demi-Cooper':['m',1],'30-15 IFT':['km/h',1],'505 droite':['s',-1],'505 gauche':['s',-1],'Vitesse 10 m':['s',-1],'Vitesse 20 m':['s',-1],'Vitesse 30 m':['s',-1],'Broad jump':['cm',1],'Saut vertical':['cm',1],'Saut unilatéral D':['cm',1],'Saut unilatéral G':['cm',1],'Drop jump (indice)':['',1],'Genou au mur D':['cm',1],'Genou au mur G':['cm',1],'Extension genou D (angle manquant)':['°',-1],'Extension genou G (angle manquant)':['°',-1],'Poids':['kg',0],'Taille':['cm',0]};
+function radar(names,sets){
+ const pt=(i,v)=>{const a=i*Math.PI/4-Math.PI/2;return (180+Math.cos(a)*v*11)+','+(140+Math.sin(a)*v*11)};
+ return `<svg viewBox="0 0 360 280" style="width:100%;max-width:520px;display:block;margin:auto">${[2.5,5,7.5,10].map(v=>`<polygon points="${names.map((_,i)=>pt(i,v))}" fill="none" stroke="#fff2"/>`).join('')}${sets.map(([sc,col])=>`<polygon points="${sc.map((v,i)=>pt(i,v))}" fill="${col}" fill-opacity=".2" stroke="${col}" stroke-width="2"/>`).join('')}${names.map((n,i)=>{const [x,y]=pt(i,11.6).split(',');return `<text x="${x}" y="${y}" fill="#ddd" font-size="11" text-anchor="middle">${n}</text>`}).join('')}</svg>`}
+const inp=(n,l,type='text',req='')=>`<label>${l}<input name="${n}" type="${type}" step="any" ${req}></label>`;
+const opts=a=>a.map(x=>`<option>${x}</option>`).join('');
+function fiche(c){
+ const p=D.people.find(x=>x.id===V.player),all=D.records.filter(r=>r.player_id===V.player).sort((a,b)=>a.created_at<b.created_at?-1:1),of=k=>all.filter(r=>r.kind===k);
+ const staff=c.staff,med=c.roles.includes('prepa')||c.roles.includes('kine'),alone=!D.mem.some(m=>m.team_id===V.team&&(m.role==='prepa'||m.role==='kine'));
+ const prep=med||(c.coach&&alone),del=r=>r.author===D.uid?btn('✕',`delRec(this,'${r.id}')`):'';
+ const add=(kind,title,body)=>`<details><summary>＋ ${title}</summary><form onsubmit="addRec(event,'${kind}')">${body}<button class="p">Enregistrer</button></form></details>`;
+ let h=`<h1><span>${btn('‹','go({player:null})')} ${esc(p.full_name)}</span></h1>`;
+ const ev=of('eval'),first=ev[0],last=ev[ev.length-1];
+ h+='<h2>Évaluation et objectifs</h2>';
+ if(last){const names=CR[last.data.poste],sets=[[last.data.sc,'#4aa8ff']];if(first!==last&&first.data.poste===last.data.poste)sets.unshift([first.data.sc,'#999999']);
+  h+=`<div class="box">${esc(last.data.poste)} · bleu : dernière, gris : première${radar(names,sets)}</div>`+ev.slice().reverse().map(r=>`<div class="box"><div class="row"><b>${new Date(r.created_at).toLocaleDateString('fr-FR')}</b>${del(r)}</div><p>Objectif 1 : ${esc(r.data.o1)}<br>Objectif 2 : ${esc(r.data.o2)}</p><p style="white-space:pre-wrap">${esc(r.data.actions)}</p></div>`).join('')}
+ else h+='<div class="box">Aucune évaluation.</div>';
+ if(staff){const poste=V.poste||(last&&last.data.poste)||'Milieu';h+=add('eval','Nouvelle évaluation',`<label>Poste<select name="poste" onchange="V.poste=this.value;render()">${Object.keys(CR).map(k=>`<option${k===poste?' selected':''}>${k}</option>`).join('')}</select></label>${CR[poste].map((n,i)=>nums('c'+i,n)).join('')}${inp('o1','Objectif 1')}${inp('o2','Objectif 2')}<label class="w">Actions (type, dominante, staff responsable)<textarea name="actions" rows="3"></textarea></label>`)}
+ h+='<h2>Tests physiques</h2><div class="box">'+(Object.entries(TS).map(([n,[u,dir]])=>{const l=of('test').filter(r=>r.data.test===n).sort((a,b)=>a.data.date<b.data.date?-1:1);if(!l.length)return '';
+  const a=l[l.length-1],b=l[l.length-2],d=b?+(a.data.value-b.data.value).toFixed(2):0;return `<div class="row"><span>${n}</span><b>${a.data.value} ${u} ${d?`<span style="color:${!dir?'#aaa':d*dir>0?'#43d17a':'#ff5d5d'}">(${d>0?'+':''}${d})</span>`:''} ${del(a)}</b></div>`}).join('')||'Aucun test.')+'</div>';
+ if(prep)h+=add('test','Résultat de test',`<label>Test<select name="test">${opts(Object.keys(TS))}</select></label>${inp('value','Résultat','number','required')}${inp('date','Date','date','required')}`);
+ if(med||p.id===D.uid){h+='<h2>Blessures et reprise</h2>'+(of('blessure').reverse().map(r=>`<div class="box"><div class="row"><b>${esc(r.data.date)} · ${esc(r.data.zone)} · ${esc(r.data.type)}</b>${del(r)}</div>${esc(r.data.circ)}${r.data.back?'<br>Reprise envisagée : '+esc(r.data.back):''}<p style="white-space:pre-wrap">${esc(r.data.steps)}</p></div>`).join('')||'<div class="box">Aucune blessure.</div>');
+  if(med)h+=add('blessure','Blessure',`${inp('date','Date','date','required')}${inp('zone','Zone et côté','text','required')}${inp('type','Type')}<label>Circonstance<select name="circ">${opts(['Match','Séance','Hors club'])}</select></label>${inp('back','Reprise envisagée','date')}<label class="w">Soins et étapes de reprise<textarea name="steps" rows="3"></textarea></label>`)}
+ h+='<h2>Programme individuel</h2>'+(of('prog').reverse().map(r=>`<div class="box"><div class="row"><b>${esc(r.data.title)}</b>${del(r)}</div><p style="white-space:pre-wrap">${esc(r.data.content)}</p>${/^https:\/\//.test(r.data.video)?`<a style="color:var(--c)" target="_blank" rel="noopener" href="${esc(r.data.video)}">▶ Vidéo</a>`:''}</div>`).join('')||'<div class="box">Aucun programme.</div>');
+ if(prep)h+=add('prog','Programme',`${inp('title','Titre','text','required')}${inp('video','Lien vidéo (https://…)','url')}<label class="w">Exercices, séries, répétitions<textarea name="content" rows="4" required></textarea></label>`);
+ return h;
+}
+async function addRec(x,kind){x.preventDefault();const data=Object.fromEntries(new FormData(x.target));
+ if(kind==='eval'){data.sc=Array.from({length:8},(_,i)=>+data['c'+i]);for(let i=0;i<8;i++)delete data['c'+i]}
+ if(kind==='test')data.value=+data.value;
+ let r=await sb.from('records').insert({team_id:V.team,player_id:V.player,kind,data});
+ if(!r.error&&kind==='blessure')r=await sb.from('statuses').insert({team_id:V.team,player_id:V.player,status:'blesse',return_date:data.back||null});
+ done(r)}
+async function delRec(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}done(await sb.from('records').delete().eq('id',id))}
 async function done(r){say(r.error?r.error.message:'');if(!r.error)await load()}
 async function login(x){x.preventDefault();const f=x.target,l=f.l.value.trim().toLowerCase();const {error}=await sb.auth.signInWithPassword({email:l.includes('@')?l:l+'@reperestaff.local',password:f.p.value.trim()});say(error?'Identifiant ou code incorrect.':'');if(!error)load()}
 async function logout(){await sb.auth.signOut();V={tab:'cal'};say('');load()}
@@ -251,8 +292,8 @@ async function send(x,action){x.preventDefault();const f=x.target,b=f.querySelec
  await load();say(`Compte créé. Identifiant : ${data.login} · Code : ${data.code} — note-le maintenant.`)}
 async function save(x,id){x.preventDefault();const d=new FormData(x.target),iso=k=>d.get(k)?new Date(d.get(k)).toISOString():null;
  const o={team_id:V.team,kind:d.get('kind'),starts_at:iso('at'),ends_at:iso('end'),focus:d.getAll('focus')};
- for(const k of ['place','opponent','phase','subtheme','note','score_us','score_them'])o[k]=d.get(k)||null;
- if(o.kind==='match'){o.ends_at=o.phase=o.subtheme=o.note=null;o.focus=[];d.delete('until')}else o.opponent=o.score_us=o.score_them=null;
+ for(const k of ['place','groups','opponent','phase','subtheme','note','score_us','score_them'])o[k]=d.get(k)||null;
+ if(o.kind==='match'){o.ends_at=o.phase=o.subtheme=o.note=o.groups=null;o.focus=[];d.delete('until')}else o.opponent=o.score_us=o.score_them=null;
  let r;
  if(id)r=await sb.from('events').update(o).eq('id',id);
  else if(d.get('until')){
