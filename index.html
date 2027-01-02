@@ -49,7 +49,7 @@ nav .on{background:color-mix(in srgb,var(--c) 22%,transparent);color:#fff}
 @media(min-width:900px){#app.in{padding-left:112px}nav{position:fixed;left:0;top:0;bottom:0;width:112px;align-items:center;border-right:1px solid var(--l)}nav div{flex-direction:column;gap:10px;overflow:visible}}
 @media(max-width:899px){#app.in{padding-bottom:92px}nav{position:fixed;left:0;right:0;bottom:0;top:auto;padding:6px}nav button{padding:4px 7px;font-size:11px}header{margin:10px 12px 0}.box,form,.sub{margin-left:12px;margin-right:12px}.hero{width:calc(100% - 24px);margin:0 12px}h1,h2,.list{padding-left:14px;padding-right:14px}}
 summary{margin:0 24px 12px;padding:14px 18px;border-radius:14px;background:var(--d);font-weight:700;cursor:pointer;list-style:none}@media(max-width:899px){summary{margin-left:12px;margin-right:12px}}
-form .s select,form .m input,form .s input[type=text],form .s input[type=date],form .s input[type=datetime-local]{width:100%}form.match .s,form:not(.match) .m{display:none}
+form .s select,form .m input,form .s input[type=text],form .s input[type=date],form .s input[type=datetime-local]{width:100%}form.match .s,form.video .s,form:not(.match) .m,form:not(.video) .v{display:none}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"></head><body><div id="msg" role="status" hidden></div><div id="app">Chargement…</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -84,7 +84,8 @@ async function load(){
  const team=t=>V.team?get(sb.from(t).select('*').eq('team_id',V.team)):[];
  const [convs,polls,parts,msgs,votes,lineups]=await Promise.all([team('conversations'),team('polls'),get(sb.from('participants').select('*')),get(sb.from('messages').select('*').order('sent_at')),get(sb.from('poll_votes').select('*')),inE('lineups')]);
  const [records,matches]=await Promise.all([team('records'),inE('match_data')]);
- D={records,matches,convs,polls,parts,msgs,votes,lineups,well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
+ const [docs,att]=await Promise.all([team('team_docs'),inE('attendance')]);
+ D={docs,att,records,matches,convs,polls,parts,msgs,votes,lineups,well,stat,rpe,uid,me:me[0],admin,clubs,teams:visible,mem,mine,man,events,replies,conv,cp,people};
  if(V.team&&mine.some(m=>m.team_id===V.team&&m.role==='coach'))D.alert=await get(sb.rpc('coach_alerts',{t:V.team}));
  render();
 }
@@ -104,25 +105,25 @@ function render(){
  const c=ctx();theme((c.club&&c.club.color)||'#c8f135');
  const allow=D.mine.length?null:D.man.length?['mem','more']:D.admin?['more']:['more'];
  if(allow&&!allow.includes(V.tab))V.tab=allow[0];
- let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['more',D.admin&&!D.mine.length?'Clubs':'Autres','⚙️']].filter(([k])=>!allow||allow.includes(k)).map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null,player:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
+ let h='<nav><div>'+[['cal','Calendrier','📅'],['forme','Forme','❤️'],['msg','Messagerie','💬'],['mem','Membres','👥'],['stat','Statistiques','📊'],['res','Ressources','📚'],['more',D.admin&&!D.mine.length?'Clubs':'Autres','⚙️']].filter(([k])=>(!allow||allow.includes(k))&&(k!=='res'||D.mine.some(m=>m.team_id===V.team&&m.role!=='joueur'))).map(([k,l,ic])=>btn(`<i>${ic}</i>${l}`,`go({tab:'${k}',ev:null,conv:null,player:null})`,V.tab===k?'on':'')).join('')+'</div></nav>';
  if(c.team)h+=`<header>${c.club.logo_url?`<img class="mark" src="${esc(c.club.logo_url)}" alt=""><img src="${esc(c.club.logo_url)}" alt="">`:'<span class="av"></span>'}<b>${esc(c.team.name)} · ${esc(c.club.name)}${c.club.active?'':' (suspendu)'}</b>${D.teams.length>1?`<select aria-label="Équipe" onchange="V.team=this.value;V.ev=null;load()">${D.teams.map(t=>`<option value="${t.id}"${t.id===V.team?' selected':''}>${esc((D.clubs.find(k=>k.id===t.club_id)||{}).name)} · ${esc(t.name)}</option>`).join('')}</select>`:''}</header>`;
- h+=V.tab==='cal'?calendar(c):V.tab==='mem'?(V.player?fiche(c):members(c)):V.tab==='forme'?forme(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
+ h+=V.tab==='cal'?calendar(c):V.tab==='mem'?(V.player?fiche(c):members(c)):V.tab==='forme'?forme(c):V.tab==='res'?resources(c):V.tab==='more'?more():V.tab==='msg'?messages(c):stats(c);
  app.innerHTML=h;
 }
-const title=e=>e.kind==='match'?'Match'+(e.opponent?' contre '+e.opponent:''):'Entraînement du '+new Date(e.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+const title=e=>e.kind==='video'?'Analyse vidéo'+(e.player_id?' avec '+((D.people.find(p=>p.id===e.player_id)||{}).full_name||''):''):e.kind==='match'?'Match'+(e.opponent?' contre '+e.opponent:''):'Entraînement du '+new Date(e.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
 function calendar(c){
  if(V.ev==='new')return form(c);
  const e=D.events.find(x=>x.id===V.ev);if(e)return detail(c,e);
  const card=e=>{const d=new Date(e.starts_at),f=o=>d.toLocaleDateString('fr-FR',o);
-  return `<button class="ev ${e.kind}" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info"><span class="tag">${e.cancelled?'<span style="color:#ff5d5d">ANNULÉ · </span>':''}${e.kind==='match'?'MATCH':'ENTRAÎNEMENT'}${e.place?' · '+esc(e.place):''}</span>${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
+  return `<button class="ev ${e.kind}" onclick="go({ev:'${e.id}',sub:'infos'})"><span class="date">${f({weekday:'short'})}<b>${f({day:'2-digit'})}</b>${f({month:'short'})}<br>${hm(d)}</span><b class="info"><span class="tag">${e.cancelled?'<span style="color:#ff5d5d">ANNULÉ · </span>':''}${e.kind==='match'?'MATCH':e.kind==='video'?'VIDÉO':'ENTRAÎNEMENT'}${e.place?' · '+esc(e.place):''}</span>${esc(title(e))}</b>${e.score_us!=null?`<span class="score">${e.score_us} - ${e.score_them??0}</span>`:''}</button>`};
  const past=D.events.filter(x=>new Date(x.starts_at)<Date.now()-864e5),next=D.events.filter(x=>!past.includes(x));
  const nx=next.find(e=>!e.cancelled),hero=nx?`<button class="hero" onclick="go({ev:'${nx.id}',sub:'infos'})"><span class="tag">PROCHAIN RENDEZ-VOUS</span><b>${esc(title(nx))}</b>${new Date(nx.starts_at).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${hm(nx.starts_at)}${nx.place?' · '+esc(nx.place):''}</button>`:'';
- return `<h1>Calendrier${c.staff?btn('＋ Ajouter',"go({ev:'new'})",'p'):''}</h1>`+(c.roles.length?'':'<div class="box">Le calendrier est visible par les membres de l’équipe.</div>')+
+ return `<h1>Calendrier${c.staff||c.roles.includes('analyste')?btn('＋ Ajouter',"go({ev:'new'})",'p'):''}</h1>`+(c.roles.length?'':'<div class="box">Le calendrier est visible par les membres de l’équipe.</div>')+
   `${hero}<h2>À venir</h2><div class="list">${next.map(card).join('')||'Aucun événement.'}</div>`+(past.length?`<h2>Terminés</h2><div class="list">${past.reverse().map(card).join('')}</div>`:'');
 }
 function form(c,e={}){
  const i=(n,l,v,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}"${n==='at'?' required':''}></label>`;
- return `<form class="${e.kind==='match'?'match':''}" onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind" onchange="this.form.classList.toggle('match',this.value==='match')"><option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option></select></label>
+ return `<form class="${e.kind||(c.staff?'seance':'video')}" onsubmit="save(event,'${e.id||''}')"><h2>${e.id?'Modifier':'Nouvel événement'}</h2><label>Type<select name="kind" onchange="this.form.className=this.value">${c.staff?`<option value="seance">Entraînement</option><option value="match"${e.kind==='match'?' selected':''}>Match</option>`:''}<option value="video"${e.kind==='video'?' selected':''}>Rendez-vous vidéo</option></select></label><label class="v">Joueur (vide = tout le groupe)<select name="player_id"><option value="">—</option>${c.players.map(p=>`<option value="${p.id}"${p.id===e.player_id?' selected':''}>${esc(p.full_name)}</option>`).join('')}</select></label>
  ${i('at','Début',local(e.starts_at),'datetime-local')}<div class="s">${i('end','Fin',local(e.ends_at),'datetime-local')}</div>${i('place','Lieu / rendez-vous',e.place)}<div class="m">${i('opponent','Adversaire',e.opponent)}</div>${e.id?`<div class="m">${i('score_us','Nos buts',e.score_us,'number')}</div><div class="m">${i('score_them','Buts adverses',e.score_them,'number')}</div>`:''}
  <label class="s">Phase<select name="phase"><option value="">—</option>${['Avec ballon','Sans ballon','Transition offensive','Transition défensive'].map(p=>`<option${e.phase===p?' selected':''}>${p}</option>`).join('')}</select></label><div class="s">${i('subtheme','Sous-thème',e.subtheme)}</div><div class="s">${i('note','Note',e.note)}</div><label class="w s">Groupes de travail et séquençage<textarea name="groups" rows="4">${esc(e.groups)}</textarea></label>${e.id?'':`<label class="s">Répéter chaque semaine jusqu’au (facultatif)<input type="date" name="until"></label>`}
  <div class="w s">${['Physique','Technique','Tactique','Mentale'].map(x=>`<label><input type="checkbox" name="focus" value="${x}"${(e.focus||[]).includes(x)?' checked':''}>${x}</label> `).join('')}</div><button class="p">Enregistrer</button>${btn('Annuler',e.id?"render()":"go({ev:null})")}</form>`;
@@ -135,10 +136,10 @@ function detail(c,e){
  if(e.cancelled)h+='<div class="box" style="color:#ff5d5d"><b>ANNULÉ</b></div>';
  if(c.player&&!e.cancelled){const r=rp(D.uid);h+=`<div class="box">Ma réponse : ${btn('Présent',`answer('${e.id}',true)`,r&&r.coming?'p':'')} ${btn('Absent',`answer('${e.id}',false)`,r&&!r.coming?'p':'')}</div>`}
  if(V.sub==='infos')h+=(c.staff?`<h2>Participants</h2><div class="box counts"><div><b>${n('Présent')}</b>Présents</div><div><b>${n('En attente')}</b>En attente</div><div><b>${n('Absent')}</b>Absents</div></div>`:'')+
-  `<h2>${e.kind==='match'?'Match':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p>${e.groups?'<p style="white-space:pre-wrap">'+esc(e.groups)+'</p>':''}</div>`+
+  `<h2>${e.kind==='match'?'Match':e.kind==='video'?'Vidéo':'Entraînement'}</h2><div class="box">Début à ${hm(e.starts_at)}${e.ends_at?'<br>Fin à '+hm(e.ends_at):''}${e.place?`<p>${esc(e.place)}<br><a style="color:var(--c)" target="_blank" href="https://maps.apple.com/?q=${encodeURIComponent(e.place)}">📍 Itinéraire</a></p>`:''}<p>${[e.phase,e.subtheme,(e.focus||[]).join(', '),e.note].filter(Boolean).map(esc).join(' · ')}</p>${e.groups?'<p style="white-space:pre-wrap">'+esc(e.groups)+'</p>':''}</div>`+
   (c.staff&&e.kind==='match'?`<div class="box"><a href="match.html?e=${e.id}"><button type="button" class="p">▶ Match en direct</button></a></div>`:'')+
   (c.staff?`<div class="box">${btn('Modifier',`edit('${e.id}')`)} ${btn(e.cancelled?'Rétablir':'Annuler la séance',`cancel('${e.id}',${!e.cancelled})`)} ${btn('Supprimer',`del(this,'${e.id}')`)} ${e.series_id?btn('Supprimer celle-ci et les suivantes',`delSeries(this,'${e.id}')`):''}</div>`:'');
- else if(V.sub==='pres')h+='<div class="box">'+(c.staff?c.players.map(p=>`<div class="row"><span>${esc(p.full_name)}</span><b>${state(p.id)}</b></div>`).join('')||'Aucun joueur.':'La liste est réservée au coach et à l’adjoint.')+'</div>';
+ else if(V.sub==='pres')h+='<div class="box">'+(c.staff?btn('Relancer les sans réponse',`remind('${e.id}')`)+(c.players.map(p=>{const a=D.att.find(x=>x.event_id===e.id&&x.player_id===p.id);return `<div class="row"><span>${esc(p.full_name)}<br><small>Annoncé : ${state(p.id)}</small></span><span>${btn('Là',`point('${e.id}','${p.id}',true)`,a&&a.present?'p':'')} ${btn('Pas là',`point('${e.id}','${p.id}',false)`,a&&!a.present?'p':'')}</span></div>`}).join('')||'Aucun joueur.'):'La liste est réservée au coach et à l’adjoint.')+'</div>';
  else if(V.sub==='compo')h+=compo(c,e,cv,sel);
  else{
   if(c.player&&cv&&cv.published)h+=`<div class="box"><b>${sel.includes(D.uid)?'Tu es convoqué':'Tu n’es pas convoqué'}</b>${sel.includes(D.uid)?'<br>'+esc(cv.meet_place)+(cv.meet_at?' à '+hm(cv.meet_at):''):''}</div>`;
@@ -271,8 +272,8 @@ function fiche(c){
  h+='<h2>Tests physiques</h2><div class="box">'+(Object.entries(TS).map(([n,[u,dir]])=>{const l=of('test').filter(r=>r.data.test===n).sort((a,b)=>a.data.date<b.data.date?-1:1);if(!l.length)return '';
   const a=l[l.length-1],b=l[l.length-2],d=b?+(a.data.value-b.data.value).toFixed(2):0;return `<div class="row"><span>${n}</span><b>${a.data.value} ${u} ${d?`<span style="color:${!dir?'#aaa':d*dir>0?'#43d17a':'#ff5d5d'}">(${d>0?'+':''}${d})</span>`:''} ${del(a)}</b></div>`}).join('')||'Aucun test.')+'</div>';
  if(prep)h+=add('test','Résultat de test',`<label>Test<select name="test">${opts(Object.keys(TS))}</select></label>${inp('value','Résultat','number','required')}${inp('date','Date','date','required')}`);
- if(med||p.id===D.uid){h+='<h2>Blessures et reprise</h2>'+(of('blessure').reverse().map(r=>`<div class="box"><div class="row"><b>${esc(r.data.date)} · ${esc(r.data.zone)} · ${esc(r.data.type)}</b>${del(r)}</div>${esc(r.data.circ)}${r.data.back?'<br>Reprise envisagée : '+esc(r.data.back):''}<p style="white-space:pre-wrap">${esc(r.data.steps)}</p></div>`).join('')||'<div class="box">Aucune blessure.</div>');
-  if(med)h+=add('blessure','Blessure',`${inp('date','Date','date','required')}${inp('zone','Zone et côté','text','required')}${inp('type','Type')}<label>Circonstance<select name="circ">${opts(['Match','Séance','Hors club'])}</select></label>${inp('back','Reprise envisagée','date')}<label class="w">Soins et étapes de reprise<textarea name="steps" rows="3"></textarea></label>`)}
+ if(med||p.id===D.uid){h+='<h2>Blessures et reprise</h2>'+(of('blessure').reverse().map(r=>`<div class="box"><div class="row"><b>${esc(r.data.date)} · ${esc(r.data.zone)} · ${esc(r.data.type)}</b>${del(r)}</div>${esc(r.data.stage)} · ${esc(r.data.circ)}${r.data.back?'<br>Reprise envisagée : '+esc(r.data.back):''}<p style="white-space:pre-wrap">${esc(r.data.steps)}</p></div>`).join('')||'<div class="box">Aucune blessure.</div>');
+  if(med)h+=add('blessure','Blessure',`${inp('date','Date','date','required')}${inp('zone','Zone et côté','text','required')}${inp('type','Type')}<label>Circonstance<select name="circ">${opts(['Match','Séance','Hors club'])}</select></label>${inp('back','Reprise envisagée','date')}<label>Étape<select name="stage">${opts(['Soins','Réathlétisation (prépa)','Reprise avec le groupe','Retour complet'])}</select></label><label class="w">Soins et étapes de reprise<textarea name="steps" rows="3"></textarea></label>`)}
  h+='<h2>Montages vidéo</h2><div class="box">'+(of('montage').reverse().map(r=>`<div class="row">${/^https:\/\//.test(r.data.url)?`<a style="color:var(--c)" target="_blank" rel="noopener" href="${esc(r.data.url)}">▶ ${esc(r.data.title)}</a>`:esc(r.data.title)}${del(r)}</div>`).join('')||'Aucun montage.')+'</div>';
  if(staff||c.roles.includes('analyste'))h+=add('montage','Montage',`${inp('title','Titre','text','required')}${inp('url','Lien (https://…)','url','required')}`);
  const gps=of('gps').reverse().slice(0,8);if(gps.length)h+='<h2>GPS</h2><div class="box">'+gps.map(r=>`<div class="row"><b>${esc(r.data.date)}</b><span>${Object.entries(r.data).filter(([k])=>k!=='date').map(([k,v])=>esc(k)+' : '+esc(v)).join(' · ')}</span>${del(r)}</div>`).join('')+'</div>';
@@ -284,7 +285,7 @@ async function addRec(x,kind){x.preventDefault();const data=Object.fromEntries(n
  if(kind==='eval'){data.sc=Array.from({length:8},(_,i)=>+data['c'+i]);for(let i=0;i<8;i++)delete data['c'+i]}
  if(kind==='test')data.value=+data.value;
  let r=await sb.from('records').insert({team_id:V.team,player_id:V.player,kind,data});
- if(!r.error&&kind==='blessure')r=await sb.from('statuses').insert({team_id:V.team,player_id:V.player,status:'blesse',return_date:data.back||null});
+ if(!r.error&&kind==='blessure')r=await sb.from('statuses').insert({team_id:V.team,player_id:V.player,status:data.stage==='Retour complet'?'disponible':data.stage==='Reprise avec le groupe'?'incertain':'blesse',return_date:data.back||null});
  done(r)}
 async function delRec(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}done(await sb.from('records').delete().eq('id',id))}
 async function gps(x){x.preventDefault();const f=x.target,lines=(await f.file.files[0].text()).trim().split(/\r?\n/),sep=lines[0].includes(';')?';':',';
@@ -295,6 +296,21 @@ async function gps(x){x.preventDefault();const f=x.target,lines=(await f.file.fi
  const r=await sb.from('records').insert(rows);await done(r);if(!r.error)say(rows.length+' joueur(s) importé(s).'+(missing.length?' Non reconnus : '+missing.join(', '):''))}
 function photo(id,file){if(!file)return;const img=new Image();img.onload=async()=>{const k=document.createElement('canvas'),z=Math.min(1,800/Math.max(img.width,img.height));k.width=img.width*z;k.height=img.height*z;k.getContext('2d').drawImage(img,0,0,k.width,k.height);
  const r=await sb.from('messages').insert({conversation_id:id,body:k.toDataURL('image/jpeg',.7)});if(r.error&&r.error.code==='42501')return say('Envoi refusé : il faut deux membres du staff avec un joueur mineur.');done(r)};img.src=URL.createObjectURL(file)}
+async function point(event_id,player_id,present){done(await sb.from('attendance').upsert({event_id,player_id,present}))}
+async function remind(id){const e=D.events.find(x=>x.id===id),names=ctx().players.filter(p=>!D.replies.some(r=>r.event_id===id&&r.player_id===p.id)).map(p=>p.full_name);
+ if(!names.length)return say('Tout le monde a répondu.');const text='Merci de répondre pour « '+title(e)+' » sur RepèreStaff : '+names.join(', ');
+ try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);say('Message copié.')}}catch(z){}}
+const DK={exo:'Exercices et schémas',adversaire:'Adversaires',rapport:'Rapports de match'};
+function resources(c){
+ const can=k=>c.staff||c.roles.includes(k==='exo'?'prepa':'analyste'),k=V.doc||'exo';
+ let h='<h1>Ressources</h1><div class="sub">'+Object.entries(DK).map(([a,l])=>btn(l,`go({doc:'${a}'})`,a===k?'on':'')).join('')+'</div>';
+ if(can(k))h+=`<details><summary>＋ Ajouter</summary><form onsubmit="addDoc(event,'${k}')"><input name="title" placeholder="Titre" required><input name="url" type="url" placeholder="Lien vidéo (https://…)"><label>Schéma ou image<input name="file" type="file" accept="image/*"></label><textarea class="w" name="content" rows="4" placeholder="${k==='adversaire'?'Système, points forts, points faibles':k==='exo'?'Consignes, durée, groupes':'Analyse collective'}"></textarea><button class="p">Enregistrer</button></form></details>`;
+ return h+D.docs.filter(d=>d.kind===k).map(d=>`<div class="box"><div class="row"><b>${esc(d.title)}</b>${d.author===D.uid?btn('✕',`delDoc(this,'${d.id}')`):''}</div><p style="white-space:pre-wrap">${esc(d.content)}</p>${/^data:image\/jpeg;base64,/.test(d.image)?`<img src="${esc(d.image)}" alt="Schéma" style="max-width:100%">`:''}${/^https:\/\//.test(d.url)?`<a style="color:var(--c)" target="_blank" rel="noopener" href="${esc(d.url)}">▶ Vidéo</a>`:''}</div>`).join('');
+}
+const shrink=file=>new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const k=document.createElement('canvas'),z=Math.min(1,1000/Math.max(img.width,img.height));k.width=img.width*z;k.height=img.height*z;const x=k.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,k.width,k.height);x.drawImage(img,0,0,k.width,k.height);ok(k.toDataURL('image/jpeg',.75))};img.onerror=ko;img.src=URL.createObjectURL(file)});
+async function addDoc(x,kind){x.preventDefault();const f=x.target,d=new FormData(f),file=f.file.files[0];
+ done(await sb.from('team_docs').insert({team_id:V.team,kind,title:d.get('title'),url:d.get('url')||null,content:d.get('content')||null,image:file?await shrink(file):null}))}
+async function delDoc(b,id){if(b.textContent!=='Confirmer ?'){b.textContent='Confirmer ?';return}done(await sb.from('team_docs').delete().eq('id',id))}
 async function done(r){say(r.error?r.error.message:'');if(!r.error)await load()}
 async function login(x){x.preventDefault();const f=x.target,l=f.l.value.trim().toLowerCase();const {error}=await sb.auth.signInWithPassword({email:l.includes('@')?l:l+'@reperestaff.local',password:f.p.value.trim()});say(error?'Identifiant ou code incorrect.':'');if(!error)load()}
 async function logout(){await sb.auth.signOut();V={tab:'cal'};say('');load()}
@@ -309,6 +325,7 @@ async function save(x,id){x.preventDefault();const d=new FormData(x.target),iso=
  const o={team_id:V.team,kind:d.get('kind'),starts_at:iso('at'),ends_at:iso('end'),focus:d.getAll('focus')};
  for(const k of ['place','groups','opponent','phase','subtheme','note','score_us','score_them'])o[k]=d.get(k)||null;
  if(o.kind==='match'){o.ends_at=o.phase=o.subtheme=o.note=o.groups=null;o.focus=[];d.delete('until')}else o.opponent=o.score_us=o.score_them=null;
+ o.player_id=o.kind==='video'?d.get('player_id')||null:null;if(o.kind==='video'){o.phase=o.subtheme=o.groups=null;o.focus=[];d.delete('until')}
  let r;
  if(id)r=await sb.from('events').update(o).eq('id',id);
  else if(d.get('until')){
